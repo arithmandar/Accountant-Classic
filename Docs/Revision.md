@@ -6,7 +6,7 @@
 
 ## Revision History
 
-### v2.30.08 (Unreleased)
+### v2.30.08 (Nov. 30, 2026)
 - Enhancement: Tweaking the Close button's position for mainline and forever game client
 - Change: WoW Forever characters are now saved under their ruleset and region: "<ruleset> (<region>)", e.g. "PvE (US)", "RP-PvP (EU)" or "PvE (Asia)". The ruleset is named like AceDB-3.0 does on Forever: "PvE", "PvP", "RP", "RP-PvP" or "Hardcore"
   - Forever has no realm list and character names are unique per region, so the realm name is no longer needed. This also ends the different realm names on different computers (e.g. "CAMWOW TW4 Realm 1 PvE" on one PC, "Forever KR PvE" on a Mac) for the same character
