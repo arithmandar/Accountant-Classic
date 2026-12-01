@@ -77,7 +77,12 @@ Accountant Classic includes community translations for the following languages:
 
 The Currency Tracker is currently available in English, Traditional Chinese, and Simplified Chinese; other languages show its texts in English.
 
-Would you like to help translate Accountant Classic? Please contribute through the [localization page](https://legacy.curseforge.com/wow/addons/accountant-classic/localization).
+Would you like to help translate Accountant Classic, or improve an existing translation? The translations are kept in the [Locale folder](https://github.com/arithmandar/Accountant-Classic/tree/main/Locale) on GitHub, one file per language (for example `localization.de.lua`). `localization.en.lua` lists every string.
+
+*   **If you are familiar with Git:** edit the file of your language and open a [pull request](https://github.com/arithmandar/Accountant-Classic/pulls).
+*   **If you are not familiar with Git:** open an [issue](https://github.com/arithmandar/Accountant-Classic/issues/new) with your language, the English text and your translation or correction, and it will be added for you.
+
+Please translate only the text on the right side of `=`, and keep placeholders such as `%s` and `%d`, color codes such as `|cffffffff`, and line breaks (`\n`) unchanged.
 
 ## Issues and Suggestions
 
