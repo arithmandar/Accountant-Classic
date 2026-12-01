@@ -65,19 +65,19 @@ Thanks to **Losimagic**, **Shrill**, and **Fillet** for testing; **Razark** for 
 Accountant Classic includes community translations for the following languages:
 
 *   English
-*   French — Thiou
-*   German — Snj, JokerGermany, pas06
-*   Traditional Chinese — arith, gaspy10
-*   Simplified Chinese — arith
-*   Korean — 막내, next96
-*   Russian — Константин Гудович
-*   Spanish — IsabelGarcia, unw1s3
+*   French — Thiou, Gurki35, Keltriss, Kyramyz, Marsgames 
+*   German — Snj, JokerGermany, pas06, Bullseiify, SunnySunflow
+*   Traditional Chinese — arith, gaspy10, RainbowUI
+*   Simplified Chinese — arith, danchang
+*   Korean — 막내, next96, unrealcrom96
+*   Russian — Константин Гудович, ZamestoTV, Blizzatron 
+*   Spanish — IsabelGarcia, unw1s3, osilvay 
 *   Mexican Spanish — IsabelGarcia
 *   Portuguese — Canettieri
 
 The Currency Tracker is currently available in English, Traditional Chinese, and Simplified Chinese; other languages show its texts in English.
 
-Would you like to help translate Accountant Classic, or improve an existing translation? The translations are kept in the [Locale folder](https://github.com/arithmandar/Accountant-Classic/tree/main/Locale) on GitHub, one file per language (for example `localization.de.lua`). `localization.en.lua` lists every string.
+Would you like to help translate Accountant Classic, or improve an existing translation? The translations are kept in the [Locale folder](https://github.com/arithmandar/Accountant-Classic/tree/main/Locale) on GitHub, one file per language (for example `localization.deDE.lua`). `localization.enUS.lua` lists every string.
 
 *   **If you are familiar with Git:** edit the file of your language and open a [pull request](https://github.com/arithmandar/Accountant-Classic/pulls).
 *   **If you are not familiar with Git:** open an [issue](https://github.com/arithmandar/Accountant-Classic/issues/new) with your language, the English text and your translation or correction, and it will be added for you.

@@ -43,7 +43,7 @@
 ## X-Website: https://www.curseforge.com/wow/addons/accountant-classic
 ## X-License: GPLv2
 ## X-Category: Information
-## X-Localizations: enUS, frFR, deDE, zhCN, zhTW, koKR, esES, ptBR, ruRU
+## X-Localizations: enUS, frFR, deDE, zhCN, zhTW, koKR, esES, esMX, ptBR, ruRU
 ## X-Curse-Project-ID: 4344
 ## X-WoWI-ID: 17044
 
