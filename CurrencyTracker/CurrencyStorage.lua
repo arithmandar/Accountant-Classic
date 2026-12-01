@@ -6,6 +6,14 @@
 CurrencyTracker = CurrencyTracker or {}
 CurrencyTracker.Storage = {}
 
+local _, private = ...
+local addon = LibStub("AceAddon-3.0"):GetAddon(private.addon_name)
+local L = LibStub("AceLocale-3.0"):GetLocale(private.addon_name)
+
+local function CT_Message(key, ...)
+    return string.format(L[key] or key, ...)
+end
+
 local Storage = CurrencyTracker.Storage
 
 -- Safe logging helpers (avoid errors if logger isn't initialized yet)
@@ -16,9 +24,9 @@ local function SafeLogError(fmt, ...)
         local ok, msg = pcall(string.format, tostring(fmt or ""), ...)
         msg = ok and msg or tostring(fmt)
         if DEFAULT_CHAT_FRAME and DEFAULT_CHAT_FRAME.AddMessage then
-            DEFAULT_CHAT_FRAME:AddMessage("[Accountant_Classic][Error] " .. msg, 1, 0, 0)
+            DEFAULT_CHAT_FRAME:AddMessage(CT_Message("[Accountant_Classic][Error] %s", msg), 1, 0, 0)
         else
-            print("[Accountant_Classic][Error] " .. msg)
+            addon:PrintMessage(CT_Message("[Accountant_Classic][Error] %s", msg))
         end
     end
 end
@@ -821,12 +829,8 @@ function Storage:InitializeCurrencyStorage()
         charData._currencyDiscoveryMigrated = true
         if migrated > 0 then
             SafeLogDebug("Migrated %d discovered currencies from %s-%s to global", migrated, server, character)
-            local msg = string.format("[AC CT] Migrated %d discovered currencies from %s-%s to shared database (Accountant_Classic_CurrencyDB).", migrated, tostring(server), tostring(character))
-            if DEFAULT_CHAT_FRAME and DEFAULT_CHAT_FRAME.AddMessage then
-                DEFAULT_CHAT_FRAME:AddMessage(msg, 0.2, 1.0, 0.2)
-            else
-                print(msg)
-            end
+            addon:PrintMessage(CT_Message("[AC CT] Migrated %d discovered currencies from %s-%s to shared database (Accountant_Classic_CurrencyDB).",
+                migrated, tostring(server), tostring(character)))
             -- Safety: remove legacy per-character table after successful migration
             local removed = 0
             if type(charData.currencyDiscovery) == "table" then
@@ -836,12 +840,8 @@ function Storage:InitializeCurrencyStorage()
                 end
                 charData.currencyDiscovery = nil
             end
-            local delMsg = string.format("[AC CT] Cleaned legacy per-character discovery table for %s-%s (removed %d entries).", tostring(server), tostring(character), removed)
-            if DEFAULT_CHAT_FRAME and DEFAULT_CHAT_FRAME.AddMessage then
-                DEFAULT_CHAT_FRAME:AddMessage(delMsg, 0.2, 1.0, 0.2)
-            else
-                print(delMsg)
-            end
+            addon:PrintMessage(CT_Message("[AC CT] Cleaned legacy per-character discovery table for %s-%s (removed %d entries).",
+                tostring(server), tostring(character), removed))
         end
     end
     

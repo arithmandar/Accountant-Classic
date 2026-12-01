@@ -11,6 +11,7 @@ local COL = {
 -- Note: UI renders only; no changes to CLI logic or storage semantics.
 
 local addonName, addonTable = ...
+local addon = LibStub("AceAddon-3.0"):GetAddon(addonTable.addon_name)
 
 CurrencyTracker = CurrencyTracker or {}
 
@@ -291,7 +292,7 @@ function GetRootFrame()
     if rootFrame then return rootFrame end
     rootFrame = _G["AccountantClassicCurrencyFrame"]
     if not rootFrame then
-        print("CurrencyFrame: XML frame not loaded yet.")
+        addon:PrintMessage(CT_Lget("CurrencyFrame: XML frame not loaded yet.", "CurrencyFrame: XML frame not loaded yet."))
         return nil
     end
     return rootFrame

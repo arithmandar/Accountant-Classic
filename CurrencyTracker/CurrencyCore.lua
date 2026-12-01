@@ -2,7 +2,11 @@
 -- Main orchestration module for Currency Tracker functionality
 -- Manages module lifecycle and coordinates between sub-components
 
-local addonName, addonTable = ...
+---@class ACNamespace
+local FOLDER_NAME, private = ...
+---@class ACAddon
+local addon = LibStub("AceAddon-3.0"):GetAddon(private.addon_name) --[[@as ACAddon]]
+
 -- Bind localization table for display labels
 local L = LibStub and LibStub("AceLocale-3.0", true) and LibStub("AceLocale-3.0"):GetLocale("Accountant_Classic", true) or nil
 
@@ -40,7 +44,7 @@ function CurrencyTracker:OpenUI(state)
             return
         end
     end
-    print("[AC CT] UI not available yet. Please ensure CurrencyFrame is loaded.")
+    addon:PrintMessage(L["[AC CT] UI not available yet. Please ensure CurrencyFrame is loaded."])
 end
 
 -- Create the main CurrencyTracker namespace
@@ -85,14 +89,14 @@ function CurrencyTracker:Initialize()
 
     if success then
         isInitialized = true
-        print("[AC CT] CurrencyTracker: Module initialized successfully")
+        addon:PrintMessage(L["[AC CT] CurrencyTracker: Module initialized successfully"])
         -- Diagnostics (debug only)
         if CurrencyTracker and CurrencyTracker.DEBUG_MODE then
-            print(string.format("[AC CT] Core.Init: EventHandler=%s Init=%s Enable=%s",
+            addon:PrintMessage(string.format(L["[AC CT] Core.Init: EventHandler=%s Init=%s Enable=%s"],
                 tostring(self.EventHandler), tostring(self.EventHandler and self.EventHandler.Initialize), tostring(self.EventHandler and self.EventHandler.Enable)))
         end
     else
-        print("[AC CT] CurrencyTracker: Module initialization failed")
+        addon:PrintMessage(L["[AC CT] CurrencyTracker: Module initialization failed"])
     end
 
     return success
@@ -102,7 +106,7 @@ end
 function CurrencyTracker:MetaShow(sub)
     local tf, id = self:ParseShowCommand(sub) -- reuse timeframe parser; expects id at the end
     if not id then
-        print("Usage: /ct meta show <timeframe> <id>")
+        addon:PrintMessage(L["Usage: /ct meta show <timeframe> <id>"])
         return
     end
     local server, character
@@ -115,18 +119,18 @@ function CurrencyTracker:MetaShow(sub)
     end
     local sv = _G.Accountant_ClassicSaveData
     if not (server and character and sv and sv[server] and sv[server][character]) then
-        print("No saved data available")
+        addon:PrintMessage(L["No saved data available"])
         return
     end
     local metaRoot = sv[server][character].currencyMeta
     if not metaRoot or not metaRoot[id] then
-        print("No metadata for currency "..tostring(id))
+        addon:PrintMessage(string.format(L["No metadata for currency %d"], id))
         return
     end
     local node = metaRoot[id][tf] or {}
     local gain = node.gain or {}
     local lost = node.lost or {}
-    print(string.format("=== Meta Sources - %s (%d) ===", tf, id))
+    addon:PrintMessage(string.format(L["=== %s - Meta Sources (%d) ==="], tf, id))
     -- 11.0.2: quantityLostSource renamed to destroyReason. We keep storing under 'lost'
     -- for backward compatibility, but adjust the displayed label on modern clients.
     local is1102 = CurrencyTracker and CurrencyTracker.Constants and CurrencyTracker.Constants.VersionUtils
@@ -139,9 +143,9 @@ function CurrencyTracker:MetaShow(sub)
         return keys
     end
     local gk = sortedKeys(gain)
-    print("Gain sources:")
+    addon:PrintMessage(L["Gain sources: "])
     if #gk == 0 then
-        print("  <none>")
+        addon:PrintMessage(L["  <none>"])
     else
         for _, k in ipairs(gk) do
             local label = tostring(k)
@@ -151,13 +155,13 @@ function CurrencyTracker:MetaShow(sub)
             else
                 label = "S:" .. tostring(k)
             end
-            print(string.format("  %s: %d", label, gain[k] or 0))
+            addon:PrintMessage(string.format(L["  %s: %d"], label, gain[k] or 0))
         end
     end
     local lk = sortedKeys(lost)
-    print(is1102 and "Destroy/Lost sources:" or "Lost sources:")
+    addon:PrintMessage(is1102 and L["Destroy/Lost sources: "] or L["Lost sources: "])
     if #lk == 0 then
-        print("  <none>")
+        addon:PrintMessage(L["  <none>"])
     else
         for _, k in ipairs(lk) do
             local label = tostring(k)
@@ -167,20 +171,20 @@ function CurrencyTracker:MetaShow(sub)
             else
                 label = "S:" .. tostring(k)
             end
-            print(string.format("  %s: %d", label, lost[k] or 0))
+            addon:PrintMessage(string.format(L["  %s: %d"], label, lost[k] or 0))
         end
     end
     if node.last then
-        print(string.format("Last: gain=%s lost=%s sign=%s time=%s", tostring(node.last.gain), tostring(node.last.lost), tostring(node.last.sign), tostring(node.last.t)))
+        addon:PrintMessage(string.format(L["Last: gain=%s lost=%s sign=%s time=%s"], tostring(node.last.gain), tostring(node.last.lost), tostring(node.last.sign), tostring(node.last.t)))
     end
-    print("=========================")
+    addon:PrintMessage(L["========================="])
 end
 
 -- True repair: remove previously recorded income/outgoing across aggregates
 -- Syntax: "remove <id> <amount> <source> (income|outgoing)"
 function CurrencyTracker:RepairRemove(sub)
     if not self.Storage or not self.Storage.RepairRemove then
-        print("Repair not available: storage helper missing")
+        addon:PrintMessage(L["Repair not available: storage helper missing"])
         return
     end
     -- Accept either numeric or string source tokens (e.g., 16 or Unknown)
@@ -197,23 +201,23 @@ function CurrencyTracker:RepairRemove(sub)
         -- keep source as string
     end
     if not id or not amount or not source or not kind then
-        print("Usage: /ct repair remove <id> <amount> <source> (income|outgoing)")
-        print("  <source> can be a number (e.g., 16) or a string token (e.g., Unknown, BaselinePrime)")
+        addon:PrintMessage(L["Usage: /ct repair remove <id> <amount> <source> (income|outgoing)"])
+        addon:PrintMessage(L["  <source> can be a number (e.g., 16) or a string token (e.g., Unknown, BaselinePrime)"])
         return
     end
     local ok = self.Storage:RepairRemove(id, amount, source, kind)
     if ok then
-        print(string.format("Removed %d from %s for currency %d (source=%s) across periods",
+        addon:PrintMessage(string.format(L["Removed %d from %s for currency %d (source=%s) across periods"],
             amount, string.lower(kind), id, tostring(source)))
     else
-        print("Removal failed")
+        addon:PrintMessage(L["Removal failed"])
     end
 end
 
 -- Adjust aggregates manually: "adjust <id> <delta> [source]"
 function CurrencyTracker:RepairAdjust(sub)
     if not self.Storage or not self.Storage.AdjustCurrencyAggregates then
-        print("Repair not available: storage helper missing")
+        addon:PrintMessage(L["Repair not available: storage helper missing"])
         return
     end
     local id, delta, source = sub:match("adjust%s+(%d+)%s+(-?%d+)%s*(%d*)")
@@ -221,26 +225,26 @@ function CurrencyTracker:RepairAdjust(sub)
     delta = tonumber(delta)
     source = tonumber(source)
     if not id or not delta then
-        print("Usage: /ct repair adjust <id> <delta> [source]")
+        addon:PrintMessage(L["Usage: /ct repair adjust <id> <delta> [source]"])
         return
     end
     local ok = self.Storage:AdjustCurrencyAggregates(id, delta, source)
     if ok then
-        print(string.format("Adjusted currency %d by %d (source=%s)", id, delta, tostring(source or 0)))
+        addon:PrintMessage(string.format(L["Adjusted currency %d by %d (source=%s)"], id, delta, tostring(source or 0)))
     else
-        print("Adjustment failed")
+        addon:PrintMessage(L["Adjustment failed"])
     end
 end
 
 -- List discovered currencies
 function CurrencyTracker:DiscoverList()
     if not self.Storage or not self.Storage.GetDiscoveredCurrencies then
-        print("No discovery storage available")
+        addon:PrintMessage(L["No discovery storage available"])
         return
     end
     local discovered = self.Storage:GetDiscoveredCurrencies() or {}
     local count = 0
-    print("=== Discovered Currencies ===")
+    addon:PrintMessage(L["=== Discovered Currencies ==="])
     -- Collect and sort by id for stable output
     local ids = {}
     for id in pairs(discovered) do table.insert(ids, id) end
@@ -248,22 +252,22 @@ function CurrencyTracker:DiscoverList()
     for _, id in ipairs(ids) do
         local meta = discovered[id]
         local tracked = (meta and meta.tracked ~= false)
-        print(string.format("%d: %s (tracked=%s)", id, tostring(meta and meta.name or ("Currency "..tostring(id))), tracked and "true" or "false"))
+        addon:PrintMessage(string.format(L["%d: %s (tracked=%s)"], id, tostring(meta and meta.name or ("Currency "..tostring(id))), tracked and "true" or "false"))
         count = count + 1
     end
-    if count == 0 then print("<none>") end
-    print("=== End ===")
+    if count == 0 then addon:PrintMessage(L["<none>"]) end
+    addon:PrintMessage(L["=== End ==="])
 end
 
 -- Track/untrack a discovered currency. Syntax: "track <id> [on|off]"; no state toggles.
 function CurrencyTracker:DiscoverTrack(sub, silent)
     if not self.Storage or not self.Storage.GetDiscoveredCurrencies then
-        print("No discovery storage available")
+        addon:PrintMessage(L["No discovery storage available"])
         return
     end
     local id = tonumber(sub:match("track%s+(%d+)") or "")
     if not id then
-        print("Usage: /ct discover track <id> [on|off]")
+        addon:PrintMessage(L["Usage: /ct discover track <id> [on|off]"])
         return
     end
     local stateStr = sub:match("track%s+%d+%s+(%a+)")
@@ -286,26 +290,26 @@ function CurrencyTracker:DiscoverTrack(sub, silent)
         elseif stateStr == "off" or stateStr == "false" then
             newVal = false
         else
-            print("Usage: /ct discover track <id> [on|off]")
+            addon:PrintMessage(L["Usage: /ct discover track <id> [on|off]"])
             return
         end
     end
     discovered[id].tracked = newVal and true or false
     if not silent then
-        print(string.format("Discovered currency %d tracked=%s", id, newVal and "true" or "false"))
+        addon:PrintMessage(string.format(L["Discovered currency %d tracked=%s"], id, newVal and "true" or "false"))
     end
 end
 
 -- Clear all discovered currencies for the current character
 function CurrencyTracker:DiscoverClear()
     if not self.Storage or not self.Storage.GetDiscoveredCurrencies then
-        print("No discovery storage available")
+        addon:PrintMessage(L["No discovery storage available"])
         return
     end
     local discovered = self.Storage:GetDiscoveredCurrencies()
     local n = 0
     for k in pairs(discovered) do discovered[k] = nil; n = n + 1 end
-    print(string.format("Cleared %d discovered currencies", n))
+    addon:PrintMessage(string.format(L["Cleared %d discovered currencies"], n))
 end
 
 function CurrencyTracker:Enable()
@@ -324,7 +328,7 @@ function CurrencyTracker:Enable()
     
     -- Diagnostics before enabling EventHandler (debug only)
     if CurrencyTracker and CurrencyTracker.DEBUG_MODE then
-        print(string.format("[AC CT] Core.Enable: about to enable EventHandler (exists=%s, hasEnable=%s)",
+        addon:PrintMessage(string.format(L["[AC CT] Core.Enable: about to enable EventHandler (exists=%s, hasEnable=%s)"],
             tostring(self.EventHandler ~= nil), tostring(self.EventHandler and (type(self.EventHandler.Enable) == "function"))))
     end
 
@@ -332,11 +336,11 @@ function CurrencyTracker:Enable()
         local ok = self.EventHandler:Enable()
         success = success and ok
         if CurrencyTracker and CurrencyTracker.DEBUG_MODE then
-            print(string.format("[AC CT] Core.Enable: EventHandler:Enable() returned %s", tostring(ok)))
+            addon:PrintMessage(string.format(L["[AC CT] Core.Enable: EventHandler:Enable() returned %s"], tostring(ok)))
         end
     else
         if CurrencyTracker and CurrencyTracker.DEBUG_MODE then
-            print("[AC CT] Core.Enable: EventHandler missing or no Enable()")
+            addon:PrintMessage(L["[AC CT] Core.Enable: EventHandler missing or no Enable()"])
         end
     end
     
@@ -351,9 +355,9 @@ function CurrencyTracker:Enable()
     
     if success then
         isEnabled = true
-        print("[AC CT] CurrencyTracker: Module enabled")
+        addon:PrintMessage(L["[AC CT] CurrencyTracker: Module enabled"])
     else
-        print("[AC CT] CurrencyTracker: Module enable failed")
+        addon:PrintMessage(L["[AC CT] CurrencyTracker: Module enable failed"])
     end
     
     return success
@@ -381,9 +385,9 @@ function CurrencyTracker:Disable()
     
     if success then
         isEnabled = false
-        print("[AC CT] CurrencyTracker: Module disabled")
+        addon:PrintMessage(L["[AC CT] CurrencyTracker: Module disabled"])
     else
-        print("[AC CT] CurrencyTracker: Module disable failed")
+        addon:PrintMessage(L["[AC CT] CurrencyTracker: Module disable failed"])
     end
     
     return success
@@ -489,35 +493,35 @@ end
 function CurrencyTracker:RepairBaselinePreview()
     local diffs = self:BuildBaselineDiscrepancies()
     if #diffs == 0 then
-        print("Baseline preview: all totals match live values.")
+        addon:PrintMessage(L["Baseline preview: all totals match live values."])
         return
     end
-    print("=== Baseline Preview (Total vs Live) ===")
+    addon:PrintMessage(L["=== Baseline Preview (Total vs Live) ==="])
     for _, d in ipairs(diffs) do
-        print(string.format("%s (id=%d): AC-CT amount=%d | Real amount=%d | Delta=%+d",
+        addon:PrintMessage(string.format(L["%s (id=%d): AC-CT amount=%d | Real amount=%d | Delta=%+d"],
             tostring(d.name), d.id, d.ac, d.real, d.delta))
     end
-    print("=== End Preview ===")
+    addon:PrintMessage(L["=== End Preview ==="])
 end
 
 -- Apply baseline corrections: reuse preview logic; write Total-only delta.
 function CurrencyTracker:RepairBaselineApply()
     local diffs = self:BuildBaselineDiscrepancies()
     if #diffs == 0 then
-        print("Baseline apply: nothing to change (all totals already match).")
+        addon:PrintMessage(L["Baseline apply: nothing to change (all totals already match)."])
         return
     end
-    print("=== Baseline Apply (Total-only adjustments) ===")
+    addon:PrintMessage(L["=== Baseline Apply (Total-only adjustments) ==="])
     for _, d in ipairs(diffs) do
         local ok = CT_ApplyTotalOnlyDelta(d.id, d.delta)
         if ok then
-            print(string.format("Fixed %s (id=%d): AC-CT %d -> %d (applied %+d)",
+            addon:PrintMessage(string.format(L["Fixed %s (id=%d): AC-CT %d -> %d (applied %+d)"],
                 tostring(d.name), d.id, d.ac, d.real, d.delta))
         else
-            print(string.format("Failed to fix %s (id=%d)", tostring(d.name), d.id))
+            addon:PrintMessage(string.format(L["Failed to fix %s (id=%d)"], tostring(d.name), d.id))
         end
     end
-    print("=== End Apply ===")
+    addon:PrintMessage(L["=== End Apply ==="])
 end
 
 -- Utility function to check if the main addon version is compatible
@@ -529,15 +533,15 @@ end
 
 -- Error logging function
 function CurrencyTracker:LogError(message, ...)
-    local formattedMessage = string.format(message, ...)
-    print("CurrencyTracker ERROR: " .. formattedMessage)
+    local formattedMessage = string.format(CT_Lget(message, message), ...)
+    addon:PrintMessage(string.format(CT_Lget("CurrencyTracker ERROR: %s", "CurrencyTracker ERROR: %s"), formattedMessage))
 end
 
 -- Debug logging function (can be disabled in production)
 function CurrencyTracker:LogDebug(message, ...)
     if self.DEBUG_MODE then
-        local formattedMessage = string.format(message, ...)
-        print("CurrencyTracker DEBUG: " .. formattedMessage)
+        local formattedMessage = string.format(CT_Lget(message, message), ...)
+        addon:PrintMessage(string.format(CT_Lget("CurrencyTracker DEBUG: %s", "CurrencyTracker DEBUG: %s"), formattedMessage))
     end
 end
 
@@ -594,7 +598,7 @@ SlashCmdList["CURRENCYTRACKER"] = function(msg)
         if CurrencyTracker and CurrencyTracker.OpenUI then
             CurrencyTracker:OpenUI()
         else
-            print("[AC CT] UI not available yet. Please ensure CurrencyFrame is loaded.")
+            addon:PrintMessage(L["[AC CT] UI not available yet. Please ensure CurrencyFrame is loaded."])
         end
         return
     end
@@ -617,13 +621,13 @@ SlashCmdList["CURRENCYTRACKER"] = function(msg)
         sub = sub:gsub("^%s+", "")
         if sub == "on" then
             CurrencyTracker.DEBUG_MODE = true
-            print("CurrencyTracker debug: ON")
+            addon:PrintMessage(L["CurrencyTracker debug: ON"])
         elseif sub == "off" then
             CurrencyTracker.DEBUG_MODE = false
-            print("CurrencyTracker debug: OFF")
+            addon:PrintMessage(L["CurrencyTracker debug: OFF"])
         else
-            print("Usage: /ct debug on | /ct debug off")
-            print("Current: "..(CurrencyTracker.DEBUG_MODE and "ON" or "OFF"))
+            addon:PrintMessage(L["Usage: /ct debug on | /ct debug off"])
+            addon:PrintMessage(string.format(L["Current: %s"], CurrencyTracker.DEBUG_MODE and "ON" or "OFF"))
         end
     elseif cmd:find("^status%s*$") then
         CurrencyTracker:ShowStatus()
@@ -632,7 +636,7 @@ SlashCmdList["CURRENCYTRACKER"] = function(msg)
         if CurrencyTracker and CurrencyTracker.OpenUI then
             CurrencyTracker:OpenUI()
         else
-            print("[AC CT] UI not available yet. Please ensure CurrencyFrame is loaded.")
+            addon:PrintMessage(L["[AC CT] UI not available yet. Please ensure CurrencyFrame is loaded."])
         end
     elseif cmd:find("^get%-currency%-info") then
         -- Test helper: dump all fields returned by C_CurrencyInfo.GetCurrencyInfo for a given currency ID
@@ -641,20 +645,20 @@ SlashCmdList["CURRENCYTRACKER"] = function(msg)
         sub = sub:gsub("^%s+", "")
         local id = tonumber(sub:match("^(%d+)"))
         if not id then
-            print("Usage: /ct get-currency-info <currencyId>")
+            addon:PrintMessage(L["Usage: /ct get-currency-info <currencyId>"])
             return
         end
         if not (C_CurrencyInfo and C_CurrencyInfo.GetCurrencyInfo) then
-            print("C_CurrencyInfo API not available")
+            addon:PrintMessage(L["C_CurrencyInfo API not available"])
             return
         end
         local ok, info = pcall(C_CurrencyInfo.GetCurrencyInfo, id)
         if not ok or type(info) ~= "table" or not next(info) then
-            print(string.format("Currency %d not found or no info returned.", id))
+            addon:PrintMessage(string.format(L["Currency %d not found or no info returned."], id))
             return
         end
 
-        print(string.format("=== Currency Info (id=%d) ===", id))
+        addon:PrintMessage(string.format(L["=== Currency Info (id=%d) ==="], id))
         -- Known field order for readability
         local ordered = {
             "name", "description", "quantity", "trackedQuantity", "iconFileID",
@@ -666,14 +670,14 @@ SlashCmdList["CURRENCYTRACKER"] = function(msg)
         local function printKV(k, v)
             local t = type(v)
             if t == "boolean" then
-                print(string.format("  %s: %s", k, v and "true" or "false"))
+                addon:PrintMessage(string.format(L["  %s: %s"], k, v and "true" or "false"))
             elseif t == "number" then
-                print(string.format("  %s: %s", k, tostring(v)))
+                addon:PrintMessage(string.format(L["  %s: %s"], k, tostring(v)))
             elseif t == "string" then
-                print(string.format("  %s: %s", k, v))
+                addon:PrintMessage(string.format(L["  %s: %s"], k, v))
             else
                 -- tables or other types: tostring fallback
-                print(string.format("  %s: %s", k, tostring(v)))
+                addon:PrintMessage(string.format(L["  %s: %s"], k, tostring(v)))
             end
         end
         for _, k in ipairs(ordered) do
@@ -688,24 +692,24 @@ SlashCmdList["CURRENCYTRACKER"] = function(msg)
                 printKV(k, v)
             end
         end
-        print("=== End Currency Info ===")
+        addon:PrintMessage(L["=== End Currency Info ==="])
     elseif cmd:find("^set%s+whitelist") then
         -- /ct set whitelist [on|off]
         local sub = cmd:gsub("^set%s+whitelist%s*", "")
         sub = sub:gsub("^%s+", "")
 
         if not EnsureSavedVariablesStructure or not GetCurrentServerAndCharacter then
-            print("Storage helpers unavailable; cannot save settings.")
+            addon:PrintMessage(L["Storage helpers unavailable; cannot save settings."])
             return
         end
         if not EnsureSavedVariablesStructure() then
-            print("Failed to initialize storage structure.")
+            addon:PrintMessage(L["Failed to initialize storage structure."])
             return
         end
         local server, character = GetCurrentServerAndCharacter()
         local sv = _G.Accountant_ClassicSaveData
         if not (sv and sv[server] and sv[server][character]) then
-            print("No character storage available.")
+            addon:PrintMessage(L["No character storage available."])
             return
         end
         local charData = sv[server][character]
@@ -716,15 +720,15 @@ SlashCmdList["CURRENCYTRACKER"] = function(msg)
 
         if sub == "on" or sub == "true" then
             charData.currencyOptions.whitelistFilter = true
-            print("Whitelist filter: ON (applies to /ct show and /ct show-all)")
+            addon:PrintMessage(L["Whitelist filter: ON (applies to /ct show and /ct show-all)"])
         elseif sub == "off" or sub == "false" then
             charData.currencyOptions.whitelistFilter = false
-            print("Whitelist filter: OFF (all currencies eligible; tracked filter still applies)")
+            addon:PrintMessage(L["Whitelist filter: OFF (all currencies eligible; tracked filter still applies)"])
         elseif sub == nil or sub == "" then
-            print(string.format("Whitelist filter is currently: %s", (current and "ON" or "OFF")))
-            print("Usage: /ct set whitelist on|off")
+            addon:PrintMessage(string.format(L["Whitelist filter is currently: %s"], (current and "ON" or "OFF")))
+            addon:PrintMessage(L["Usage: /ct set whitelist on|off"])
         else
-            print("Usage: /ct set whitelist on|off")
+            addon:PrintMessage(L["Usage: /ct set whitelist on|off"])
         end
     elseif cmd:find("^set%-paras%s+near%-cap%-warning") then
         -- Configure near-cap warning parameters (per-character persistent settings)
@@ -738,17 +742,17 @@ SlashCmdList["CURRENCYTRACKER"] = function(msg)
 
         -- Ensure SV structure is available
         if not EnsureSavedVariablesStructure or not GetCurrentServerAndCharacter then
-            print("Storage helpers unavailable; cannot save settings.")
+            addon:PrintMessage(L["Storage helpers unavailable; cannot save settings."])
             return
         end
         if not EnsureSavedVariablesStructure() then
-            print("Failed to initialize storage structure.")
+            addon:PrintMessage(L["Failed to initialize storage structure."])
             return
         end
         local server, character = GetCurrentServerAndCharacter()
         local sv = _G.Accountant_ClassicSaveData
         if not (sv and sv[server] and sv[server][character]) then
-            print("No character storage available.")
+            addon:PrintMessage(L["No character storage available."])
             return
         end
         local charData = sv[server][character]
@@ -779,14 +783,14 @@ SlashCmdList["CURRENCYTRACKER"] = function(msg)
                 elseif v == "false" or v == "off" or v == "0" or v == "no" then
                     opts.enable = false; updated = true
                 else
-                    print("Invalid value for enable: "..value.." (use true/false)")
+                    addon:PrintMessage(string.format(L["Invalid value for enable: %s (use true/false)"], value))
                 end
             elseif k == "cap_percent" then
                 local num = tonumber(value)
                 if num and num > 0 and num <= 1.0 then
                     opts.cap_percent = num; updated = true
                 else
-                    print("Invalid cap_percent: expected 0-1 (e.g., 0.9)")
+                    addon:PrintMessage(L["Invalid cap_percent: expected 0-1 (e.g., 0.9)"])
                 end
             elseif k == "time_visible_sec" then
                 -- Strip unit suffixes like 's' or 'sec'
@@ -795,7 +799,7 @@ SlashCmdList["CURRENCYTRACKER"] = function(msg)
                 if num and num >= 0 then
                     opts.time_visible_sec = num; updated = true
                 else
-                    print("Invalid time_visible_sec: expected non-negative number")
+                    addon:PrintMessage(L["Invalid time_visible_sec: expected non-negative number"])
                 end
             elseif k == "fade_duration_sec" then
                 -- Strip unit suffixes like 's' or 'sec'
@@ -804,7 +808,7 @@ SlashCmdList["CURRENCYTRACKER"] = function(msg)
                 if num and num >= 0 then
                     opts.fade_duration_sec = num; updated = true
                 else
-                    print("Invalid fade_duration_sec: expected non-negative number")
+                    addon:PrintMessage(L["Invalid fade_duration_sec: expected non-negative number"])
                 end
             else
                 -- Ignore unknown parameters silently to be lenient with user input
@@ -815,18 +819,18 @@ SlashCmdList["CURRENCYTRACKER"] = function(msg)
         charData.currencyOptions.lastUpdate = time()
 
         if updated then
-            print(string.format("Near-cap alert settings updated: enable=%s cap_percent=%.2f time_visible_sec=%.2f fade_duration_sec=%.2f",
+            addon:PrintMessage(string.format(L["Near-cap alert settings updated: enable=%s cap_percent=%.2f time_visible_sec=%.2f fade_duration_sec=%.2f"],
                 tostring(opts.enable), opts.cap_percent or 0, opts.time_visible_sec or 0, opts.fade_duration_sec or 0))
-            print("Note: Settings are saved in memory now. Type /reload to make them persistent.")
+            addon:PrintMessage(L["Note: Settings are saved in memory now. Type /reload to make them persistent."])
         else
             -- Show current configuration
-            print("Near-cap alert settings:")
-            print(string.format("  enable=%s", tostring(opts.enable)))
-            print(string.format("  cap_percent=%.2f", tonumber(opts.cap_percent or 0.90)))
-            print(string.format("  time_visible_sec=%.2f", tonumber(opts.time_visible_sec or 3.0)))
-            print(string.format("  fade_duration_sec=%.2f", tonumber(opts.fade_duration_sec or 0.8)))
-            print("Usage: /ct set-paras near-cap-warning enable=true cap_percent=0.9 time_visible_sec=3s fade_duration_sec=0.8s")
-            print("  Notes: accepts aliases time= / fade= and unit suffixes 's'/'sec'. Decimal comma is allowed.")
+            addon:PrintMessage(L["Near-cap alert settings:"])
+            addon:PrintMessage(string.format(L["  enable=%s"], tostring(opts.enable)))
+            addon:PrintMessage(string.format(L["  cap_percent=%.2f"], tonumber(opts.cap_percent or 0.90)))
+            addon:PrintMessage(string.format(L["  time_visible_sec=%.2f"], tonumber(opts.time_visible_sec or 3.0)))
+            addon:PrintMessage(string.format(L["  fade_duration_sec=%.2f"], tonumber(opts.fade_duration_sec or 0.8)))
+            addon:PrintMessage(L["Usage: /ct set-paras near-cap-warning enable=true cap_percent=0.9 time_visible_sec=3s fade_duration_sec=0.8s"])
+            addon:PrintMessage(L["  Notes: accepts aliases time= / fade= and unit suffixes 's'/'sec'. Decimal comma is allowed."])
         end
     elseif cmd:find("^discover") then
         -- /ct discover list | track <id> [on|off] | clear
@@ -839,7 +843,7 @@ SlashCmdList["CURRENCYTRACKER"] = function(msg)
         elseif sub == "clear" then
             CurrencyTracker:DiscoverClear()
         else
-            print("Usage: /ct discover list | track <id> [on|off] | clear")
+            addon:PrintMessage(L["Usage: /ct discover list | track <id> [on|off] | clear"])
         end
     elseif cmd:find("^reset") then
         local sub = cmd:gsub("^reset%s*", "")
@@ -854,18 +858,18 @@ SlashCmdList["CURRENCYTRACKER"] = function(msg)
                 if ok then
                     local info = CurrencyTracker.DataManager and CurrencyTracker.DataManager:GetCurrencyInfo(id)
                     local name = (info and info.name) or ("Currency " .. tostring(id))
-                    print(string.format("[AC CT] Reset %s (id: %d): historical logs cleared, baseline set to live balance (%d).", name, id, live or 0))
+                    addon:PrintMessage(string.format(L["[AC CT] Reset %s (id: %d): historical logs cleared, baseline set to live balance (%d)."], name, id, live or 0))
                     if CurrencyTracker.CurrencyFrame and CurrencyTracker.CurrencyFrame.RefreshView then
                         CurrencyTracker.CurrencyFrame.RefreshView()
                     end
                 else
-                    print(string.format("[AC CT] Failed to reset currency %d.", id))
+                    addon:PrintMessage(string.format(L["[AC CT] Failed to reset currency %d."], id))
                 end
             else
-                print("CurrencyTracker: storage reset helper unavailable")
+                addon:PrintMessage(L["CurrencyTracker: storage reset helper unavailable"])
             end
         else
-            print("Usage: /ct reset <currencyID> (e.g. /ct reset 2032)")
+            addon:PrintMessage(L["Usage: /ct reset <currencyID> (e.g. /ct reset 2032)"])
         end
     elseif cmd:find("^repair") then
         -- /ct repair init
@@ -880,12 +884,12 @@ SlashCmdList["CURRENCYTRACKER"] = function(msg)
             if CurrencyTracker.Storage and CurrencyTracker.Storage.ResetAllData then
                 local ok = CurrencyTracker.Storage:ResetAllData()
                 if ok then
-                    print("[AC CT] CurrencyTracker: storage reset complete for current character (gold data untouched)")
+                    addon:PrintMessage(L["[AC CT] CurrencyTracker: storage reset complete for current character (gold data untouched)"])
                 else
-                    print("CurrencyTracker: storage reset failed")
+                    addon:PrintMessage(L["CurrencyTracker: storage reset failed"])
                 end
             else
-                print("CurrencyTracker: storage reset helper unavailable")
+                addon:PrintMessage(L["CurrencyTracker: storage reset helper unavailable"])
             end
         elseif sub:find("^reset") then
             local rest = sub:gsub("^reset%s*", "")
@@ -900,26 +904,26 @@ SlashCmdList["CURRENCYTRACKER"] = function(msg)
                     if ok then
                         local info = CurrencyTracker.DataManager and CurrencyTracker.DataManager:GetCurrencyInfo(id)
                         local name = (info and info.name) or ("Currency " .. tostring(id))
-                        print(string.format("[AC CT] Reset %s (id: %d): historical logs cleared, baseline set to live balance (%d).", name, id, live or 0))
+                        addon:PrintMessage(string.format(L["[AC CT] Reset %s (id: %d): historical logs cleared, baseline set to live balance (%d)."], name, id, live or 0))
                         if CurrencyTracker.CurrencyFrame and CurrencyTracker.CurrencyFrame.RefreshView then
                             CurrencyTracker.CurrencyFrame.RefreshView()
                         end
                     else
-                        print(string.format("[AC CT] Failed to reset currency %d.", id))
+                        addon:PrintMessage(string.format(L["[AC CT] Failed to reset currency %d."], id))
                     end
                 else
-                    print("CurrencyTracker: storage reset helper unavailable")
+                    addon:PrintMessage(L["CurrencyTracker: storage reset helper unavailable"])
                 end
             else
-                print("Usage: /ct repair reset <currencyID> (e.g. /ct repair reset 2032)")
+                addon:PrintMessage(L["Usage: /ct repair reset <currencyID> (e.g. /ct repair reset 2032)"])
             end
         elseif sub == "migrate-zero" or sub == "migrate" then
             if CurrencyTracker.Storage and CurrencyTracker.Storage.MigrateZeroSourceToBaselinePrime then
                 local summary = CurrencyTracker.Storage:MigrateZeroSourceToBaselinePrime()
-                print(string.format("[AC CT] Repair migrate-zero: currencies=%d periods=%d entries=%d moved +%d | -%d",
+                addon:PrintMessage(string.format(L["[AC CT] Repair migrate-zero: currencies=%d periods=%d entries=%d moved +%d | -%d"],
                     tonumber(summary.currencies or 0), tonumber(summary.periods or 0), tonumber(summary.entries or 0), tonumber(summary.inMoved or 0), tonumber(summary.outMoved or 0)))
             else
-                print("CurrencyTracker: migrate-zero helper unavailable")
+                addon:PrintMessage(L["CurrencyTracker: migrate-zero helper unavailable"])
             end
         elseif sub:find("^adjust") then
             CurrencyTracker:RepairAdjust(sub)
@@ -933,13 +937,13 @@ SlashCmdList["CURRENCYTRACKER"] = function(msg)
             elseif rest == "" then
                 CurrencyTracker:RepairBaselineApply()
             else
-                print("Usage: /ct repair baseline preview")
-                print("       /ct repair baseline")
+                addon:PrintMessage(L["Usage: /ct repair baseline preview"])
+                addon:PrintMessage(L["       /ct repair baseline"])
             end
         elseif sub:find("^negative%-sources") then
             -- /ct repair negative-sources [preview]
             if not CurrencyTracker.Storage or not CurrencyTracker.Storage.PreviewNegativeSourcesToBaseline or not CurrencyTracker.Storage.ApplyNegativeSourcesToBaseline then
-                print("Repair not available: storage helpers missing")
+                addon:PrintMessage(L["Repair not available: storage helpers missing"])
             else
                 local rest = sub:gsub("^negative%-sources%s*", "")
                 rest = rest:gsub("^%s+", "")
@@ -947,44 +951,44 @@ SlashCmdList["CURRENCYTRACKER"] = function(msg)
                 local summary
                 if isPreview then
                     summary = CurrencyTracker.Storage:PreviewNegativeSourcesToBaseline()
-                    print("=== Repair Preview: Negative Source Keys -> BaselinePrime ===")
+                    addon:PrintMessage(L["=== Repair Preview: Negative Source Keys -> BaselinePrime ==="])
                 else
                     summary = CurrencyTracker.Storage:ApplyNegativeSourcesToBaseline()
-                    print("=== Repair Applied: Negative Source Keys -> BaselinePrime ===")
+                    addon:PrintMessage(L["=== Repair Applied: Negative Source Keys -> BaselinePrime ==="])
                 end
 
                 local LL = CT_GetL()
                 local function tfLabel(tf)
                     return (LL and LL[tf]) or tf
                 end
-                print(string.format("Currencies affected: %d", tonumber(summary.currencies or 0)))
-                print(string.format("Timeframes affected: %d", tonumber(summary.periods or 0)))
-                print(string.format("Total removed Out: %d", tonumber(summary.removedOut or 0)))
+                addon:PrintMessage(string.format(L["Currencies affected: %d"], tonumber(summary.currencies or 0)))
+                addon:PrintMessage(string.format(L["Timeframes affected: %d"], tonumber(summary.periods or 0)))
+                addon:PrintMessage(string.format(L["Total removed Out: %d"], tonumber(summary.removedOut or 0)))
                 if summary.baselineApplied ~= nil then
-                    print(string.format("Total BaselinePrime.In reduced: %d", tonumber(summary.baselineApplied or 0)))
+                    addon:PrintMessage(string.format(L["Total BaselinePrime.In reduced: %d"], tonumber(summary.baselineApplied or 0)))
                 end
                 if summary.details then
                     for cid, rec in pairs(summary.details) do
                         local info = CurrencyTracker.DataManager and CurrencyTracker.DataManager:GetCurrencyInfo(cid) or nil
                         local name = (info and info.name) or ("Currency " .. tostring(cid))
                         if L and L[name] then name = L[name] end
-                        print(string.format("- %s (id=%d): removedOut=%d", name, cid, tonumber(rec.totalRemovedOut or 0)))
+                        addon:PrintMessage(string.format(L["- %s (id=%d): removedOut=%d"], name, cid, tonumber(rec.totalRemovedOut or 0)))
                         for tf, amt in pairs(rec.negatives or {}) do
-                            print(string.format("  * %s: removedOut=%d", tfLabel(tf), tonumber(amt or 0)))
+                            addon:PrintMessage(string.format(L["  * %s: removedOut=%d"], tfLabel(tf), tonumber(amt or 0)))
                         end
                     end
                 end
-                print("=== End ===")
+                addon:PrintMessage(L["=== End ==="])
             end
         else
-            print("Usage: /ct repair init")
-            print("       /ct repair migrate-zero   -- Move numeric source 0 to 'BaselinePrime' across all timeframes")
-            print("       /ct repair adjust <id> <delta> [source]")
-            print("       /ct repair remove <id> <amount> <source> (income|outgoing)")
-            print("       /ct repair baseline preview")
-            print("       /ct repair baseline")
-            print("       /ct repair negative-sources preview   -- Show what would be removed and baseline reduction")
-            print("       /ct repair negative-sources           -- Apply removal and baseline reduction")
+            addon:PrintMessage(L["Usage: /ct repair init"])
+            addon:PrintMessage(L["       /ct repair migrate-zero   -- Move numeric source 0 to 'BaselinePrime' across all timeframes"])
+            addon:PrintMessage(L["       /ct repair adjust <id> <delta> [source]"])
+            addon:PrintMessage(L["       /ct repair remove <id> <amount> <source> (income|outgoing)"])
+            addon:PrintMessage(L["       /ct repair baseline preview"])
+            addon:PrintMessage(L["       /ct repair baseline"])
+            addon:PrintMessage(L["       /ct repair negative-sources preview   -- Show what would be removed and baseline reduction"])
+            addon:PrintMessage(L["       /ct repair negative-sources           -- Apply removal and baseline reduction"])
         end
     elseif cmd:find("^meta") then
         -- /ct meta show <timeframe> <id>
@@ -993,7 +997,7 @@ SlashCmdList["CURRENCYTRACKER"] = function(msg)
         if sub:find("^show") then
             CurrencyTracker:MetaShow(sub)
         else
-            print("Usage: /ct meta show <timeframe> <id>")
+            addon:PrintMessage(L["Usage: /ct meta show <timeframe> <id>"])
         end
     else
         CurrencyTracker:ShowHelp()
@@ -1003,15 +1007,15 @@ end
 -- Show system status
 function CurrencyTracker:ShowStatus()
     local status = self:GetStatus()
-    print("=== CurrencyTracker Status ===")
+    addon:PrintMessage(L["=== CurrencyTracker Status ==="])
     for key, value in pairs(status) do
         if type(value) == "table" then
-            print(string.format("%s: [table]", key))
+            addon:PrintMessage(string.format(L["%s: [table]"], key))
         else
-            print(string.format("%s: %s", key, tostring(value)))
+            addon:PrintMessage(string.format(L["%s: %s"], key, tostring(value)))
         end
     end
-    print("=== End Status ===")
+    addon:PrintMessage(L["=== End Status ==="])
 end
 
 -- Parse timeframe and optional currencyID from a show command
@@ -1112,13 +1116,13 @@ function CurrencyTracker:ShowCurrencyData(command)
     end
 
     if not currencyID then
-        print("No currency selected. Usage: /ct show <timeframe> [currencyid]")
+        addon:PrintMessage(L["No currency selected. Usage: /ct show <timeframe> [currencyid]"])
         return
     end
 
     -- Whitelist filter (config-gated, default ON). Applies to /ct show.
     if not self:IsCurrencyAllowed(currencyID) then
-        print(string.format("Currency %d is not in whitelist (filter ON); hiding from /ct show", currencyID))
+        addon:PrintMessage(string.format(L["Currency %d is not in whitelist (filter ON); hiding from /ct show"], currencyID))
         return
     end
 
@@ -1130,7 +1134,7 @@ function CurrencyTracker:ShowCurrencyData(command)
     local meta = discovered[currencyID]
     local isTracked = (meta == nil) or (meta.tracked ~= false)
     if not isTracked then
-        print(string.format("Currency %d is marked untracked; use /ct discover track %d on to include", currencyID, currencyID))
+        addon:PrintMessage(string.format(L["Currency %d is marked untracked; use /ct discover track %d on to include"], currencyID, currencyID))
         return
     end
 
@@ -1160,10 +1164,10 @@ function CurrencyTracker:PrintCurrencyData(currencyID, timeframe, data)
     local lblNetChange = CT_Lget("CT_NetChange", "Net Change")
     local lblTotalMax = CT_Lget("CT_LineTotalMax", "TotalMax")
 
-    print(string.format(headerFmt, currencyName, tostring(currencyID), CT_GetTimeframeLabel(tostring(timeframe))))
-    print(string.format("%s: %d", lblIncome, (data and data.income) or 0))
-    print(string.format("%s: %d", lblOutgoing, (data and data.outgoing) or 0))
-    print(string.format("%s: %d", lblNetChange, (data and data.net) or 0))
+    addon:PrintMessage(string.format(headerFmt, currencyName, tostring(currencyID), CT_GetTimeframeLabel(tostring(timeframe))))
+    addon:PrintMessage(string.format(L["%s: %d"], lblIncome, (data and data.income) or 0))
+    addon:PrintMessage(string.format(L["%s: %d"], lblOutgoing, (data and data.outgoing) or 0))
+    addon:PrintMessage(string.format(L["%s: %d"], lblNetChange, (data and data.net) or 0))
 
     -- Show TotalMax from live API; treat nil/0 as Unlimited; no weekly cap shown
     if C_CurrencyInfo and C_CurrencyInfo.GetCurrencyInfo then
@@ -1172,14 +1176,14 @@ function CurrencyTracker:PrintCurrencyData(currencyID, timeframe, data)
             local lblUnlimited = CT_Lget("CT_Unlimited", "Unlimited")
             local totalCap = (ci.maxQuantity ~= nil and ci.maxQuantity) or ci.totalMax
             local totalText = (totalCap and totalCap > 0) and tostring(totalCap) or lblUnlimited
-            print(string.format("%s: %s", lblTotalMax, totalText))
+            addon:PrintMessage(string.format(L["%s: %s"], lblTotalMax, totalText))
         end
     end
 
     -- Prefer a map of sources if available; fall back to transactions list
     if data and data.sources and next(data.sources) then
         local lblBySource = CT_Lget("CT_TransactionsBySource", "Transactions by Source")
-        print(lblBySource .. ":")
+        addon:PrintMessage(lblBySource .. ":")
         for source, amounts in pairs(data.sources) do
             local income = (amounts and amounts.income) or (amounts and amounts.In) or 0
             local outgoing = (amounts and amounts.outgoing) or (amounts and amounts.Out) or 0
@@ -1208,7 +1212,7 @@ function CurrencyTracker:PrintCurrencyData(currencyID, timeframe, data)
             end
 
             local lblNet = CT_Lget("CT_LineNet", "net")
-            print(string.format("  %s: +%d | -%d (%s: %s%d)",
+            addon:PrintMessage(string.format(L["  %s: +%d | -%d (%s: %s%d)"],
                 sourceLabel,
                 income,
                 outgoing,
@@ -1218,14 +1222,14 @@ function CurrencyTracker:PrintCurrencyData(currencyID, timeframe, data)
         end
     elseif data and data.transactions and #data.transactions > 0 then
         local lblBySource = CT_Lget("CT_TransactionsBySource", "Transactions by Source")
-        print(lblBySource .. ":")
+        addon:PrintMessage(lblBySource .. ":")
         for _, transaction in ipairs(data.transactions) do
             local income = transaction.income or 0
             local outgoing = transaction.outgoing or 0
             local net = income - outgoing
             local label = self:FormatSourceLabel(transaction.source)
             local lblNet = CT_Lget("CT_LineNet", "net")
-            print(string.format("  %s: +%d | -%d (%s: %s%d)",
+            addon:PrintMessage(string.format(L["  %s: +%d | -%d (%s: %s%d)"],
                 label,
                 income,
                 outgoing,
@@ -1235,9 +1239,9 @@ function CurrencyTracker:PrintCurrencyData(currencyID, timeframe, data)
         end
     else
         local lblNone = CT_Lget("CT_NoTransactions", "No transactions recorded.")
-        print(lblNone)
+        addon:PrintMessage(lblNone)
     end
-    print("=========================")
+    addon:PrintMessage(L["========================="])
 end
 
 -- Collect rows for multiple currencies using the exact same logic as CLI printing
@@ -1311,13 +1315,13 @@ function CurrencyTracker:PrintMultipleCurrencies(timeframe, verbose)
     local rows = self:CollectMultipleCurrencies(timeframe, verbose)
     if not rows or #rows == 0 then
         local lblNoData = CT_Lget("CT_NoCurrencyData", "No currency data available.")
-        print(lblNoData)
+        addon:PrintMessage(lblNoData)
         return
     end
 
     do
         local headerFmt = CT_Lget("CT_AllCurrenciesHeader", "=== All Currencies - %s ===")
-        print(string.format(headerFmt, CT_GetTimeframeLabel(tostring(timeframe))))
+        addon:PrintMessage(string.format(headerFmt, CT_GetTimeframeLabel(tostring(timeframe))))
     end
     local lblIncome = CT_Lget("CT_LineIncome", "Income")
     local lblOutgoing = CT_Lget("CT_LineOutgoing", "Outgoing")
@@ -1334,9 +1338,9 @@ function CurrencyTracker:PrintMultipleCurrencies(timeframe, verbose)
         if row.totalMax then
             output = output .. string.format(" | %s %s", lblTotalMax, row.totalMax)
         end
-        print(output)
+        addon:PrintMessage(output)
     end
-    print("=========================")
+    addon:PrintMessage(L["========================="])
 end
 
 function CurrencyTracker:SetNearCapAlert(args)
@@ -1354,69 +1358,69 @@ function CurrencyTracker:SetNearCapAlert(args)
     self.currencyOptions.nearCapAlert.fadeDurationSec = fadeDurationSec
 
     if not args.enable and not args.cap_percent and not args.time_visible_sec and not args.fade_duration_sec then
-        print("Current near-cap alert settings:")
-        print(string.format("  enable: %s", tostring(self.currencyOptions.nearCapAlert.enable)))
-        print(string.format("  cap_percent: %.2f", self.currencyOptions.nearCapAlert.capPercent))
-        print(string.format("  time_visible_sec: %d", self.currencyOptions.nearCapAlert.timeVisibleSec))
-        print(string.format("  fade_duration_sec: %.2f", self.currencyOptions.nearCapAlert.fadeDurationSec))
+        addon:PrintMessage(L["Current near-cap alert settings:"])
+        addon:PrintMessage(string.format(L["  enable: %s"], tostring(self.currencyOptions.nearCapAlert.enable)))
+        addon:PrintMessage(string.format(L["  cap_percent: %.2f"], self.currencyOptions.nearCapAlert.capPercent))
+        addon:PrintMessage(string.format(L["  time_visible_sec: %d"], self.currencyOptions.nearCapAlert.timeVisibleSec))
+        addon:PrintMessage(string.format(L["  fade_duration_sec: %.2f"], self.currencyOptions.nearCapAlert.fadeDurationSec))
     end
 end
 
 -- Print help for commands
 function CurrencyTracker:ShowHelp()
-    print("CurrencyTracker Commands:")
-    print("  /ct (or /ct ui) - Toggle the standalone Currency Tracker UI window")
-    print("  /ct help - Show this command reference")
-    print("  /ct show this-session [currencyid] - Show currency data for current session")
-    print("  /ct show today [currencyid] - Show currency data for today")
-    print("  /ct show prv-day [currencyid] - Show currency data for previous day")
-    print("  /ct show this-week [currencyid] - Show currency data for this week")
-    print("  /ct show prv-week [currencyid] - Show currency data for previous week")
-    print("  /ct show this-month [currencyid] - Show currency data for this month")
-    print("  /ct show prv-month [currencyid] - Show currency data for previous month")
-    print("  /ct show this-year [currencyid] - Show currency data for this year")
-    print("  /ct show prv-year [currencyid] - Show currency data for previous year")
-    print("  /ct show total [currencyid] - Show currency data for total period")
-    print("  /ct show-all-currencies this-session - Show all tracked currencies summary for current session")
-    print("  /ct show-all-currencies today - Show all tracked currencies summary for today")
-    print("  /ct show-all-currencies prv-day - Show all tracked currencies summary for previous day")
-    print("  /ct show-all-currencies this-week - Show all tracked currencies summary for this week")
-    print("  /ct show-all-currencies prv-week - Show all tracked currencies summary for previous week")
-    print("  /ct show-all-currencies this-month - Show all tracked currencies summary for this month")
-    print("  /ct show-all-currencies prv-month - Show all tracked currencies summary for previous month")
-    print("  /ct show-all-currencies this-year - Show all tracked currencies summary for this year")
-    print("  /ct show-all-currencies prv-year - Show all tracked currencies summary for previous year")
-    print("  /ct show-all-currencies total - Show all tracked currencies summary for total period")
-    print("  /ct show-all this-session - Alias of show-all-currencies for current session")
-    print("  /ct show-all today - Alias of show-all-currencies for today")
-    print("  /ct show-all prv-day - Alias of show-all-currencies for previous day")
-    print("  /ct show-all this-week - Alias of show-all-currencies for this week")
-    print("  /ct show-all prv-week - Alias of show-all-currencies for previous week")
-    print("  /ct show-all this-month - Alias of show-all-currencies for this month")
-    print("  /ct show-all prv-month - Alias of show-all-currencies for previous month")
-    print("  /ct show-all this-year - Alias of show-all-currencies for this year")
-    print("  /ct show-all prv-year - Alias of show-all-currencies for previous year")
-    print("  /ct show-all total - Alias of show-all-currencies for total period")
-    print("  Tip: append 'verbose' to include untracked currencies in the summary (e.g., /ct show-all total verbose)")
-    print("  /ct debug on|off - Toggle in-game debug logging for currency events")
-    print("  /ct status - Show system status")
-    print("  /ct ui - Open the standalone Currency Tracker UI window")
-    print("  /ct discover list - List dynamically discovered currencies")
-    print("  /ct discover track <id> [on|off] - Track or untrack a discovered currency")
-    print("  /ct discover clear - Clear discovered currencies")
-    print("  /ct reset <id> - Reset historical logs for a specific currency and initialize baseline to live balance")
-    print("  /ct repair reset <id> - Alias of /ct reset <id>")
-    print("  /ct repair init - Reset currency tracker storage for this character (does not touch gold)")
-    print("  /ct repair migrate-zero - Move numeric source 0 into 'BaselinePrime' across all timeframes (cosmetic)")
-    print("  /ct repair adjust <id> <delta> [source] - Apply a signed correction across aggregates")
-    print("  /ct repair remove <id> <amount> <source> (income|outgoing) - Remove recorded amounts across aggregates")
-    print("  /ct repair baseline preview - Compare AC-CT Total with live amounts and list mismatches")
-    print("  /ct repair baseline - Apply Total-only corrections to match live amounts (same checks as preview)")
-    print("  /ct repair negative-sources preview - Preview removal of negative source keys and baseline reduction")
-    print("  /ct repair negative-sources - Apply removal of negative source keys and baseline reduction")
-    print("  /ct meta show <timeframe> <id> - Inspect raw gain/lost source counts for a currency")
-    print("  /ct get-currency-info <currencyId> - Dump C_CurrencyInfo fields for the given currency ID (debug)")
-    print("  /ct set-paras near-cap-warning [enable=true|false] [cap_percent=0.9] [time_visible_sec=3] [fade_duration_sec=0.8]")
-    print("  /ct set whitelist [on|off] - Toggle whitelist filter for show/show-all (per-character, default ON)")
+    addon:PrintMessage(L["CurrencyTracker Commands:"])
+    addon:PrintMessage(L["  /ct (or /ct ui) - Toggle the standalone Currency Tracker UI window"])
+    addon:PrintMessage(L["  /ct help - Show this command reference"])
+    addon:PrintMessage(L["  /ct show this-session [currencyid] - Show currency data for current session"])
+    addon:PrintMessage(L["  /ct show today [currencyid] - Show currency data for today"])
+    addon:PrintMessage(L["  /ct show prv-day [currencyid] - Show currency data for previous day"])
+    addon:PrintMessage(L["  /ct show this-week [currencyid] - Show currency data for this week"])
+    addon:PrintMessage(L["  /ct show prv-week [currencyid] - Show currency data for previous week"])
+    addon:PrintMessage(L["  /ct show this-month [currencyid] - Show currency data for this month"])
+    addon:PrintMessage(L["  /ct show prv-month [currencyid] - Show currency data for previous month"])
+    addon:PrintMessage(L["  /ct show this-year [currencyid] - Show currency data for this year"])
+    addon:PrintMessage(L["  /ct show prv-year [currencyid] - Show currency data for previous year"])
+    addon:PrintMessage(L["  /ct show total [currencyid] - Show currency data for total period"])
+    addon:PrintMessage(L["  /ct show-all-currencies this-session - Show all tracked currencies summary for current session"])
+    addon:PrintMessage(L["  /ct show-all-currencies today - Show all tracked currencies summary for today"])
+    addon:PrintMessage(L["  /ct show-all-currencies prv-day - Show all tracked currencies summary for previous day"])
+    addon:PrintMessage(L["  /ct show-all-currencies this-week - Show all tracked currencies summary for this week"])
+    addon:PrintMessage(L["  /ct show-all-currencies prv-week - Show all tracked currencies summary for previous week"])
+    addon:PrintMessage(L["  /ct show-all-currencies this-month - Show all tracked currencies summary for this month"])
+    addon:PrintMessage(L["  /ct show-all-currencies prv-month - Show all tracked currencies summary for previous month"])
+    addon:PrintMessage(L["  /ct show-all-currencies this-year - Show all tracked currencies summary for this year"])
+    addon:PrintMessage(L["  /ct show-all-currencies prv-year - Show all tracked currencies summary for previous year"])
+    addon:PrintMessage(L["  /ct show-all-currencies total - Show all tracked currencies summary for total period"])
+    addon:PrintMessage(L["  /ct show-all this-session - Alias of show-all-currencies for current session"])
+    addon:PrintMessage(L["  /ct show-all today - Alias of show-all-currencies for today"])
+    addon:PrintMessage(L["  /ct show-all prv-day - Alias of show-all-currencies for previous day"])
+    addon:PrintMessage(L["  /ct show-all this-week - Alias of show-all-currencies for this week"])
+    addon:PrintMessage(L["  /ct show-all prv-week - Alias of show-all-currencies for previous week"])
+    addon:PrintMessage(L["  /ct show-all this-month - Alias of show-all-currencies for this month"])
+    addon:PrintMessage(L["  /ct show-all prv-month - Alias of show-all-currencies for previous month"])
+    addon:PrintMessage(L["  /ct show-all this-year - Alias of show-all-currencies for this year"])
+    addon:PrintMessage(L["  /ct show-all prv-year - Alias of show-all-currencies for previous year"])
+    addon:PrintMessage(L["  /ct show-all total - Alias of show-all-currencies for total period"])
+    addon:PrintMessage(L["  Tip: append 'verbose' to include untracked currencies in the summary (e.g., /ct show-all total verbose)"])
+    addon:PrintMessage(L["  /ct debug on|off - Toggle in-game debug logging for currency events"])
+    addon:PrintMessage(L["  /ct status - Show system status"])
+    addon:PrintMessage(L["  /ct ui - Open the standalone Currency Tracker UI window"])
+    addon:PrintMessage(L["  /ct discover list - List dynamically discovered currencies"])
+    addon:PrintMessage(L["  /ct discover track <id> [on|off] - Track or untrack a discovered currency"])
+    addon:PrintMessage(L["  /ct discover clear - Clear discovered currencies"])
+    addon:PrintMessage(L["  /ct reset <id> - Reset historical logs for a specific currency and initialize baseline to live balance"])
+    addon:PrintMessage(L["  /ct repair reset <id> - Alias of /ct reset <id>"])
+    addon:PrintMessage(L["  /ct repair init - Reset currency tracker storage for this character (does not touch gold)"])
+    addon:PrintMessage(L["  /ct repair migrate-zero - Move numeric source 0 into 'BaselinePrime' across all timeframes (cosmetic)"])
+    addon:PrintMessage(L["  /ct repair adjust <id> <delta> [source] - Apply a signed correction across aggregates"])
+    addon:PrintMessage(L["  /ct repair remove <id> <amount> <source> (income|outgoing) - Remove recorded amounts across aggregates"])
+    addon:PrintMessage(L["  /ct repair baseline preview - Compare AC-CT Total with live amounts and list mismatches"])
+    addon:PrintMessage(L["  /ct repair baseline - Apply Total-only corrections to match live amounts (same checks as preview)"])
+    addon:PrintMessage(L["  /ct repair negative-sources preview - Preview removal of negative source keys and baseline reduction"])
+    addon:PrintMessage(L["  /ct repair negative-sources - Apply removal of negative source keys and baseline reduction"])
+    addon:PrintMessage(L["  /ct meta show <timeframe> <id> - Inspect raw gain/lost source counts for a currency"])
+    addon:PrintMessage(L["  /ct get-currency-info <currencyId> - Dump C_CurrencyInfo fields for the given currency ID (debug)"])
+    addon:PrintMessage(L["  /ct set-paras near-cap-warning [enable=true|false] [cap_percent=0.9] [time_visible_sec=3] [fade_duration_sec=0.8]"])
+    addon:PrintMessage(L["  /ct set whitelist [on|off] - Toggle whitelist filter for show/show-all (per-character, default ON)"])
 end
 

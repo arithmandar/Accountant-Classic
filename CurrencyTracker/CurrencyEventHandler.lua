@@ -2,10 +2,16 @@
 -- Monitors WoW events for currency changes
 -- Handles event registration and currency change detection
 
-local addonName = ...
+local addonName, private = ...
+local addon = LibStub("AceAddon-3.0"):GetAddon(private.addon_name)
 
 -- Bind localization table for display labels/messages (lazy: safe if AceLocale not present)
 local L = LibStub and LibStub("AceLocale-3.0", true) and LibStub("AceLocale-3.0"):GetLocale("Accountant_Classic", true) or nil
+
+local function CT_Message(key, ...)
+    local template = (L and L[key]) or key
+    return string.format(template, ...)
+end
 
 -- Create the EventHandler module
 CurrencyTracker = CurrencyTracker or {}
@@ -202,7 +208,7 @@ function EventHandler:Enable()
 
     -- Debug-only confirmation
     if CurrencyTracker and CurrencyTracker.DEBUG_MODE then
-        print("[AC CT] EventHandler enabled (events registered)")
+        CurrencyTracker:LogDebug("[AC CT] EventHandler enabled (events registered)")
     end
 
     isEnabled = true
@@ -244,7 +250,8 @@ function EventHandler:RegisterEvents()
 
     -- Debug-only marker to verify this function is reached
     if CurrencyTracker and CurrencyTracker.DEBUG_MODE then
-        print(string.format("[AC CT] RegisterEvents begin (eventFrame=%s, C_CurrencyInfo=%s)", tostring(eventFrame and eventFrame:GetName() or "nil"), tostring(not not C_CurrencyInfo)))
+        CurrencyTracker:LogDebug("[AC CT] RegisterEvents begin (eventFrame=%s, C_CurrencyInfo=%s)",
+            tostring(eventFrame and eventFrame:GetName() or "nil"), tostring(not not C_CurrencyInfo))
     end
 
     -- Register modern currency events if available
@@ -265,7 +272,7 @@ function EventHandler:RegisterEvents()
         registeredEvents[event] = true
         CurrencyTracker:LogDebug("Registered event: %s", event)
         if event == "CURRENCY_DISPLAY_UPDATE" and CurrencyTracker and CurrencyTracker.DEBUG_MODE then
-            print("[AC CT] Registered CURRENCY_DISPLAY_UPDATE")
+            CurrencyTracker:LogDebug("[AC CT] Registered CURRENCY_DISPLAY_UPDATE")
         end
     end
 
@@ -292,7 +299,7 @@ function EventHandler:OnEvent(event, ...)
 
     -- Debug-only dispatch confirmation
     if event == "CURRENCY_DISPLAY_UPDATE" and CurrencyTracker and CurrencyTracker.DEBUG_MODE then
-        print("[AC CT] OnEvent: CURRENCY_DISPLAY_UPDATE")
+        CurrencyTracker:LogDebug("[AC CT] OnEvent: CURRENCY_DISPLAY_UPDATE")
     end
 
     if event == "ADDON_LOADED" and arg1 == addonName then
@@ -362,13 +369,8 @@ end
 function EventHandler:PrimeDiscoveredCurrenciesOnLogin()
     if not (CurrencyTracker and CurrencyTracker.Storage and CurrencyTracker.Storage.GetDiscoveredCurrencies) then
         -- Always print a summary even if nothing ran
-        local msg = string.format("[AC CT] Login prime summary: checked=%d, primed=%d (>0 live), ensured=%d (0 live)", 0, 0, 0)
-        if DEFAULT_CHAT_FRAME and DEFAULT_CHAT_FRAME.AddMessage then
-            DEFAULT_CHAT_FRAME:AddMessage(msg, 0.2, 1.0, 0.2)
-        else
-            print(msg)
-        end
-        CurrencyTracker:LogDebug(msg)
+        local msg = CT_Message("[AC CT] Login prime summary: checked=%d, primed=%d (>0 live), ensured=%d (0 live)", 0, 0, 0)
+        addon:PrintMessage(msg)
         return
     end
     local discovered = CurrencyTracker.Storage:GetDiscoveredCurrencies() or {}
@@ -418,13 +420,8 @@ function EventHandler:PrimeDiscoveredCurrenciesOnLogin()
         end
     end
     -- Always print a concise summary
-    local msg = string.format("[AC CT] Login prime summary: checked=%d, repaired=%d (delta != 0), ensured=%d (delta == 0)", checked, repaired, ensured)
-    if DEFAULT_CHAT_FRAME and DEFAULT_CHAT_FRAME.AddMessage then
-        DEFAULT_CHAT_FRAME:AddMessage(msg, 0.2, 1.0, 0.2)
-    else
-        print(msg)
-    end
-    CurrencyTracker:LogDebug(msg)
+    local msg = CT_Message("[AC CT] Login prime summary: checked=%d, repaired=%d (delta != 0), ensured=%d (delta == 0)", checked, repaired, ensured)
+    addon:PrintMessage(msg)
 end
 
 -- Actively scan player currencies held in inventory/currency tab on login.
@@ -525,17 +522,16 @@ function EventHandler:OnCurrencyDisplayUpdate(currencyType, quantity, quantityCh
     -- Early debug: always log event receipt and arguments when debug is ON,
     -- even if the computed change later is zero. This helps verify event flow.
     if CurrencyTracker and CurrencyTracker.DEBUG_MODE then
-        print("[AC CT][Event] CURRENCY_DISPLAY_UPDATE received")
-        print(string.format("  Args(raw): %s | %s | %s | %s | %s",
-            tostring(raw1), tostring(raw2), tostring(raw3), tostring(raw4), tostring(raw5)))
+        CurrencyTracker:LogDebug("[AC CT][Event] CURRENCY_DISPLAY_UPDATE received")
+        CurrencyTracker:LogDebug("  Args(raw): %s | %s | %s | %s | %s",
+            tostring(raw1), tostring(raw2), tostring(raw3), tostring(raw4), tostring(raw5))
         -- 11.0.2: quantityLostSource renamed to destroyReason. Keep dual-label for clarity in debug.
         local is1102 = CurrencyTracker and CurrencyTracker.Constants and CurrencyTracker.Constants.VersionUtils
             and CurrencyTracker.Constants.VersionUtils.IsVersionSupported
             and CurrencyTracker.Constants.VersionUtils.IsVersionSupported("11.0.2")
         local lossLabel = is1102 and "destroyReason" or "lostSource"
-        local norm = string.format("  Args(norm): id=%s new=%s chg=%s gain=%s %s=%s",
+        CurrencyTracker:LogDebug("  Args(norm): id=%s new=%s chg=%s gain=%s %s=%s",
             tostring(currencyType), tostring(quantity), tostring(quantityChange), tostring(quantityGainSource), lossLabel, tostring(quantityLostSource))
-        print(norm)
     end
 
     if inCombat then
@@ -733,13 +729,13 @@ function EventHandler:ProcessCurrencyChange(currencyID, newQuantity, quantityCha
                 and CurrencyTracker.Constants.VersionUtils.IsVersionSupported("11.0.2")
             local lossLabel = is1102 and "destroyReason" or "lostSrc"
 
-            print("[AC CT][Event]")
-            print(string.format("  Raw: id=%s new=%s chg=%s gainSrc=%s %s=%s",
-                tostring(currencyID), rawNew, rawChg, rawGain, lossLabel, rawLost))
-            print(string.format("  Calc: old=%s delta=%s srcKey=%s",
-                tostring(old), tostring(change), tostring(sourceKey)))
-            print(string.format("  Save: path=currencyData[%s][Session|Day|Week|Month|Year|Total][%s] In+=%d Out+=%d",
-                tostring(currencyID), tostring(sourceKey), incomeAdd, outgoingAdd))
+            CurrencyTracker:LogDebug("[AC CT][Event]")
+            CurrencyTracker:LogDebug("  Raw: id=%s new=%s chg=%s gainSrc=%s %s=%s",
+                tostring(currencyID), rawNew, rawChg, rawGain, lossLabel, rawLost)
+            CurrencyTracker:LogDebug("  Calc: old=%s delta=%s srcKey=%s",
+                tostring(old), tostring(change), tostring(sourceKey))
+            CurrencyTracker:LogDebug("  Save: path=currencyData[%s][Session|Day|Week|Month|Year|Total][%s] In+=%d Out+=%d",
+                tostring(currencyID), tostring(sourceKey), incomeAdd, outgoingAdd)
         end
 
         -- Update stored amount
@@ -801,8 +797,8 @@ function EventHandler:ProcessCurrencyChange(currencyID, newQuantity, quantityCha
                             local totMax = tostring(ci.totalMax)
                             local maxWk = tostring(ci.maxWeeklyQuantity)
                             local canWk = tostring(ci.canEarnPerWeek)
-                            print(string.format("[AC CT][NearCapDbg] id=%s after=%s cap=%s ratio=%.4f thr=%.4f maxQ=%s totMax=%s wkMax=%s canWk=%s",
-                                tostring(currencyID), tostring(afterAmt), tostring(cap), ratio, threshold, maxQty, totMax, maxWk, canWk))
+                            CurrencyTracker:LogDebug("[AC CT][NearCapDbg] id=%s after=%s cap=%s ratio=%.4f thr=%.4f maxQ=%s totMax=%s wkMax=%s canWk=%s",
+                                tostring(currencyID), tostring(afterAmt), tostring(cap), ratio, threshold, maxQty, totMax, maxWk, canWk)
                         end
                         if ratio >= threshold then
                             local name = ci.name or ("Currency " .. tostring(currencyID))
@@ -819,7 +815,7 @@ function EventHandler:ProcessCurrencyChange(currencyID, newQuantity, quantityCha
                                 UIErrorsFrame:AddMessage(msg, 1.0, 0.2, 0.2, 1.0)
                             else
                                 -- Fallback: red colored chat message
-                                print("|cffff2020" .. msg .. "|r")
+                                addon:PrintMessage("|cffff2020" .. msg .. "|r")
                             end
                         end
                     end
