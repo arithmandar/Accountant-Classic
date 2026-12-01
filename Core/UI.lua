@@ -126,7 +126,7 @@ end)
 local resetBtn = createActionButton("AccountantClassicFrameResetButton", ACCLOC_RESET, btnWidth, "TOPRIGHT", optionsBtn, "TOPLEFT", 2, 0, function()
 	AccountantClassic_ResetData()
 end)
-createActionButton("AccountantClassicFrameCurrencyButton", ACCLOC_CURRENCY or "Currency", btnWidth, "TOPRIGHT", reset, "TOPLEFT", 2, 0, function()
+createActionButton("AccountantClassicFrameCurrencyButton", ACCLOC_CURRENCY or "Currency", btnWidth, "TOPRIGHT", resetBtn, "TOPLEFT", 2, 0, function()
 	HideUIPanel(frame)
 	if CurrencyTracker and CurrencyTracker.OpenUI then
 		CurrencyTracker:OpenUI()

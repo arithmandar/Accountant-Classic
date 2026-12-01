@@ -126,6 +126,7 @@
 ---@field server string Realm key of the logged-in character, e.g. "PvE (Asia)"
 ---@field periods ACPeriodRule[] Period rollover rules
 ---@field roll fun(server: string, name: string, charData: ACCharacterData) Rolls a record over to the current periods
+---@field mergeExtra fun(src: ACCharacterData, dst: ACCharacterData)? Merges the fields Realm does not know (CurrencyTracker data) when two records are merged
 
 ---Result of Realm.MigrateToRuleset().
 ---@class ACRealmMigrateResult

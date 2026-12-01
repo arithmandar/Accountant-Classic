@@ -151,7 +151,9 @@ end
 ---Returns the active server key.
 ---@return string
 function addon:GetCurrentServer()
-	return AC_SERVER or Realm.GetClientRealm() or ""
+	-- Before OnEnable AC_SERVER is not set yet; resolve it the same way (on Forever the
+	-- client realm is "", which would create records under the hidden realm key).
+	return AC_SERVER or Realm.Resolve(getPlayerStorageKey(), Client.isForever)
 end
 
 ---Returns the user-facing realm label for a stored realm key.
@@ -1182,6 +1184,12 @@ local function migrateRealmKeys()
 		server = AC_SERVER,
 		periods = AC_PERIODS,
 		roll = rollToCurrent,
+		mergeExtra = function(src, dst)
+			local storage = CurrencyTracker and CurrencyTracker.Storage
+			if storage and storage.MergeCharacterData then
+				storage:MergeCharacterData(src, dst)
+			end
+		end,
 	}
 	if not Realm.NeedsMigration(ctx) then return end
 

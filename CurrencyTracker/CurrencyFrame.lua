@@ -576,18 +576,19 @@ local function UpdateScrollFrame()
         currentData = {}
         
         -- Set context for data retrieval if we have server/character selections
-        local oldServer, oldPlayer
         local activeServer = getActiveServer()
-        if currentServer and currentServer ~= activeServer then
-            oldServer = _G.AC_SERVER
-            _G.AC_SERVER = currentServer
-        end
         local activeChar = getActiveCharacter()
-        if currentCharacter and currentCharacter ~= activeChar then
-            oldPlayer = _G.AC_PLAYER
-            _G.AC_PLAYER = currentCharacter
+        local viewServer = currentServer or activeServer
+        local viewChar = currentCharacter or activeChar
+        local storage = CurrencyTracker and CurrencyTracker.Storage
+        local sv = _G.Accountant_ClassicSaveData
+        local useView = (viewServer ~= activeServer or viewChar ~= activeChar)
+            and sv and sv[viewServer] and sv[viewServer][viewChar]
+        if useView and storage and storage.SetViewContext then
+            storage:SetViewContext(viewServer, viewChar)
         end
         
+        local ok, err = pcall(function()
         -- Get data based on current mode
         if currentCurrencyId then
             -- Single currency mode: get currency detail data
@@ -626,9 +627,13 @@ local function UpdateScrollFrame()
             end
         end
         
+        end)
+        
         -- Restore context
-        if oldServer then _G.AC_SERVER = oldServer end
-        if oldPlayer then _G.AC_PLAYER = oldPlayer end
+        if useView and storage and storage.SetViewContext then
+            storage:SetViewContext(nil, nil)
+        end
+        if not ok then geterrorhandler()(err) end
         
         -- Update dropdown selections if they exist
         if currencyDropdown then
