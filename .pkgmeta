@@ -51,4 +51,5 @@ externals:
 ignore:
     - Images/PSD
     - Core/Annotations.lua
+    - Docs/CurseForge_ProjectIntro.md
 
