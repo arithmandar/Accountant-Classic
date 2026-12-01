@@ -6,6 +6,10 @@
 
 ## Revision History
 
+### v2.30.09 (Nov. 01, 2026)
+
+- ToC update to support WoW 12.1.7
+
 ### v2.30.08 (Nov. 30, 2026)
 - Enhancement: Tweaking the Close button's position for mainline and forever game client
 - Change: WoW Forever characters are now saved under their ruleset and region: "<ruleset> (<region>)", e.g. "PvE (US)", "RP-PvP (EU)" or "PvE (Asia)". The ruleset is named like AceDB-3.0 does on Forever: "PvE", "PvP", "RP", "RP-PvP" or "Hardcore"

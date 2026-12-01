@@ -85,9 +85,9 @@ end
 function AccountantClassic_InitializeRow(row)
 	---@cast row ACRow
 	row:SetSize(600, 19)
-	row.Title = createRowColumn(row, "Title", 280, 3, "GameFontNormal", "LEFT")
-	row.In = createRowColumn(row, "In", 160, 273, "NumberFontNormal", "RIGHT")
-	row.Out = createRowColumn(row, "Out", 160, 434, "NumberFontNormal", "RIGHT")
+	row.Title 	= createRowColumn(row, "Title", 280, 3, "GameFontNormal", "LEFT")
+	row.In 		= createRowColumn(row, "In", 160, 273, "NumberFontNormal", "RIGHT")
+	row.Out 	= createRowColumn(row, "Out", 160, 434, "NumberFontNormal", "RIGHT")
 	return row
 end
 

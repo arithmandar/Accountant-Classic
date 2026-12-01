@@ -116,13 +116,14 @@ local function createActionButton(name, text, width, point, relative, relativePo
 	return button
 end
 
-local exit = createActionButton("AccountantClassicFrameExitButton", ACCLOC_EXIT, 124, "BOTTOMRIGHT", frame, "BOTTOMRIGHT", -10, 17, function()
+local btnWidth = 124
+local exitBtn = createActionButton("AccountantClassicFrameExitButton", ACCLOC_EXIT, btnWidth, "BOTTOMRIGHT", frame, "BOTTOMRIGHT", -10, 17, function()
 	HideUIPanel(frame)
 end)
-local options = createActionButton("AccountantClassicFrameOptionsButton", ACCLOC_OPTBUT, 124, "TOPRIGHT", exit, "TOPLEFT", 2, 0, function()
+local optionsBtn = createActionButton("AccountantClassicFrameOptionsButton", ACCLOC_OPTBUT, btnWidth, "TOPRIGHT", exitBtn, "TOPLEFT", 2, 0, function()
 	_G.Accountant_Classic:OpenOptions()
 end)
-createActionButton("AccountantClassicFrameResetButton", ACCLOC_RESET, 124, "TOPRIGHT", options, "TOPLEFT", 2, 0, function()
+local resetBtn = createActionButton("AccountantClassicFrameResetButton", ACCLOC_RESET, btnWidth, "TOPRIGHT", optionsBtn, "TOPLEFT", 2, 0, function()
 	AccountantClassic_ResetData()
 end)
 
