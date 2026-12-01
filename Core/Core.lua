@@ -134,6 +134,34 @@ local function getPlayerStorageKey()
 
     return storageKey
 end
+private.GetPlayerStorageKey = getPlayerStorageKey
+
+---Returns the storage key for the current character.
+---@return string
+function addon:GetPlayerStorageKey()
+	return getPlayerStorageKey()
+end
+
+---Returns the active player key.
+---@return string
+function addon:GetCurrentPlayer()
+	return AC_PLAYER or getPlayerStorageKey()
+end
+
+---Returns the active server key.
+---@return string
+function addon:GetCurrentServer()
+	-- Before OnEnable AC_SERVER is not set yet; resolve it the same way (on Forever the
+	-- client realm is "", which would create records under the hidden realm key).
+	return AC_SERVER or Realm.Resolve(getPlayerStorageKey(), Client.isForever)
+end
+
+---Returns the user-facing realm label for a stored realm key.
+---@param serverkey string
+---@return string
+function addon:GetRealmDisplayName(serverkey)
+	return Realm.DisplayName(serverkey, L["Unknown Realm"])
+end
 
 local AC_FACTION = UnitFactionGroup("player")
 local _, AC_CLASS = UnitClass("player")
@@ -1156,6 +1184,12 @@ local function migrateRealmKeys()
 		server = AC_SERVER,
 		periods = AC_PERIODS,
 		roll = rollToCurrent,
+		mergeExtra = function(src, dst)
+			local storage = CurrencyTracker and CurrencyTracker.Storage
+			if storage and storage.MergeCharacterData then
+				storage:MergeCharacterData(src, dst)
+			end
+		end,
 	}
 	if not Realm.NeedsMigration(ctx) then return end
 
@@ -1436,6 +1470,10 @@ local function accountantSlash(msg)
 	local _ = gsub(msg, "[_%w]+", helper)
 	if args[1] == 'log'  then
 		ShowUIPanel(AccountantClassicFrame)
+	elseif args[1] == 'currency' or args[1] == 'ct' then
+		if CurrencyTracker and CurrencyTracker.OpenUI then
+			CurrencyTracker:OpenUI()
+		end
 	elseif args[1] == 'verbose' then
 		if AccountantClassic_Verbose == nil then
 			AccountantClassic_Verbose = 1
@@ -2516,6 +2554,12 @@ function addon:OnEnable()
 	addon:PopulateCharacterList()
 	
 	self:Refresh()
+	if CurrencyTracker and CurrencyTracker.Initialize then
+		CurrencyTracker:Initialize()
+		if CurrencyTracker.Enable then
+			CurrencyTracker:Enable()
+		end
+	end
 end
 
 ---Shows or hides the main window.

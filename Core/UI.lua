@@ -116,7 +116,7 @@ local function createActionButton(name, text, width, point, relative, relativePo
 	return button
 end
 
-local btnWidth = 124
+local btnWidth = 92
 local exitBtn = createActionButton("AccountantClassicFrameExitButton", ACCLOC_EXIT, btnWidth, "BOTTOMRIGHT", frame, "BOTTOMRIGHT", -10, 17, function()
 	HideUIPanel(frame)
 end)
@@ -125,6 +125,12 @@ local optionsBtn = createActionButton("AccountantClassicFrameOptionsButton", ACC
 end)
 local resetBtn = createActionButton("AccountantClassicFrameResetButton", ACCLOC_RESET, btnWidth, "TOPRIGHT", optionsBtn, "TOPLEFT", 2, 0, function()
 	AccountantClassic_ResetData()
+end)
+createActionButton("AccountantClassicFrameCurrencyButton", ACCLOC_CURRENCY or "Currency", btnWidth, "TOPRIGHT", resetBtn, "TOPLEFT", 2, 0, function()
+	HideUIPanel(frame)
+	if CurrencyTracker and CurrencyTracker.OpenUI then
+		CurrencyTracker:OpenUI()
+	end
 end)
 
 local money = CreateFrame("Frame", "AccountantClassicMoneyFrame", frame, "SmallMoneyFrameTemplate")
