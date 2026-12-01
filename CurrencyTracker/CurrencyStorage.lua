@@ -572,8 +572,29 @@ local TIME_PERIODS = {
     "Session", "Day", "Week", "Month", "Year", "Total", "PrvDay", "PrvWeek"
 }
 
+---Server and character the currency UI is showing, when it is not the logged-in
+---character. Set with Storage:SetViewContext(); nil = the logged-in character.
+---@type { server: string, character: string }?
+local viewContext = nil
+
+---Points GetCurrentServerAndCharacter() at another stored character while the UI reads
+---its data. Accountant Classic keeps AC_SERVER / AC_PLAYER local, so overriding the
+---globals of the same name has no effect.
+---@param server string?
+---@param character string?
+function Storage:SetViewContext(server, character)
+    if server and character then
+        viewContext = { server = server, character = character }
+    else
+        viewContext = nil
+    end
+end
+
 -- Helper function to get current server and character
 function GetCurrentServerAndCharacter()
+    if viewContext then
+        return viewContext.server, viewContext.character
+    end
     local ac = _G.Accountant_Classic
     local server = (ac and ac.GetCurrentServer and ac:GetCurrentServer()) or _G.AC_SERVER or GetRealmName()
     local character = (ac and ac.GetCurrentPlayer and ac:GetCurrentPlayer()) or (ac and ac.GetPlayerStorageKey and ac:GetPlayerStorageKey()) or _G.AC_PLAYER
