@@ -6,6 +6,44 @@
 
 ## Revision History
 
+### v2.30.08 (Nov. 30, 2026)
+- Enhancement: Tweaking the Close button's position for mainline and forever game client
+- Change: WoW Forever characters are now saved under their ruleset and region: "<ruleset> (<region>)", e.g. "PvE (US)", "RP-PvP (EU)" or "PvE (Asia)". The ruleset is named like AceDB-3.0 does on Forever: "PvE", "PvP", "RP", "RP-PvP" or "Hardcore"
+  - Forever has no realm list and character names are unique per region, so the realm name is no longer needed. This also ends the different realm names on different computers (e.g. "CAMWOW TW4 Realm 1 PvE" on one PC, "Forever KR PvE" on a Mac) for the same character
+  - The region stays in the key so that characters of the same name from two regions never share a record. Battle.net Asia is saved as "Asia", since KR and TW share one region and TW clients also report "KR"
+  - On login, the records saved under the older keys ("CAMWOW TW4 Realm 1 PvE", "Forever KR PvE", "Forever US RP", or the empty realm of v2.30.03) are merged into the new keys, together with the zone breakdown, the history ledger and the remembered character selection. Characters whose ruleset or region cannot be read from the old key (saved under the empty realm) are moved when they log in. Beta realms are left as they are
+  - Realm names with "Roleplay" / "Role Play", and Oceania realms (e.g. "OC1"), are now recognised
+
+### v2.30.07 (Nov. 23, 2026)
+- Bug Fix: 
+  - PR #22 (by kamusis):
+    - Fix typo in Core/Constants.lua where constants.onlineData["Bank"] was set with mixed case for Client.isRetail instead of "BANK". 
+  - Issue #21 (by Ortegas007):
+    - handle missing period data when computing net money
+    - correct tab argument in settleTabText
+
+### v2.30.06 (Nov. 23, 2026)
+
+- New feature: Zone breakdown drawer (PR #16, by kamusis)
+  - Left-click a category row in the main window to open a side drawer listing where that money was earned or spent, by zone, with the sub-zones in each zone's tooltip. Zones are sorted by amount and shown with the total and the number of zones
+  - Clicking the category name opens the larger of Incomings / Outgoings; clicking the Incomings or Outgoings column opens that one, and the drawer has buttons to switch between them. Clicking the same row again closes the drawer
+  - Follows the selected character (or all characters of the realm on the All Chars tab) and period tab; the drawer sticks to the right side of the main window, or the left side when there is no room, and closes with it
+  - The zone tooltip of a row now shows a "Click to view zone breakdown" hint, and is not shown while the drawer is already open for that row
+  - New strings translated in English, Simplified Chinese and Traditional Chinese
+- Minimap button: the tooltip can now show the income / expense of Today, This Week or This Month instead of only This Session (issue #18)
+  - New option "Income / expense period" under Minimap Button Settings (default: This Session, as before); the tooltip shows the chosen period's name above the amounts
+  - Also applies to the tooltip of LDB displays such as Titan Panel or ChocolateBar
+- Bug fixes
+  - All Chars tab: the sortable column headers (Source / In / Out) are now aligned with their columns, use a standard highlight, and are only shown on the All Chars tab, so they can no longer be hovered or clicked by accident on the other tabs (PR #15, by kamusis)
+  - WoW Forever on Battle.net Asia: a new character on a Taiwan realm (e.g. "CAMWOW TW4 Realm 1 PvE") is now joined to its saved realm even when the client reports the region as KR. An exact region match still comes first; only then is a single saved KR / TW realm of the same ruleset used (PR #17, by kamusis)
+- Enhancement
+  - Removed the following rows from Forever:
+    - Garrison / Class Order Hall Missions
+    - LFG / LFD / LFR / Scenarios
+    - Bank
+- Development
+  - Cleaned up the file header comments (replaced the old SVN $Id$ keywords)
+
 ### v2.30.05 (Nov. 22, 2026)
 
 - Bug fixes

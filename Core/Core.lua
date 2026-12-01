@@ -1,6 +1,5 @@
--- Accountant Classic core logic. See Readme.md for project history and acknowledgements.
 -----------------------------------------------------------------------
--- Upvalued Lua API.
+-- Accountant Classic core logic
 -----------------------------------------------------------------------
 ---@class ACNamespace
 local private = select(2, ...)
@@ -229,7 +228,6 @@ local AC_FIRSTLOADED = false
 -- (PLAYER_MONEY or CHAT_MSG_MONEY) will initialize it. After priming, logging runs
 -- normally. We will also clear AC_FIRSTLOADED at that time to preserve intent.
 local AC_LOG_PRIMED = false
-local printMessage
 
 --
 -- One-time UI alert for baseline priming
@@ -246,7 +244,7 @@ local function showPrimingAlert()
 	-- Rationale: keep it visible yet unobtrusive, and consistent across UIs where
 	-- UIErrorsFrame may be hidden or styled away by other addons.
 	local msg = format("|cffffd200[%s]: %s|r", L["Accountant Classic"], L["Initial balance captured. Tracking for subsequent money changes has started."])
-	printMessage(msg)
+	addon:PrintMessage(msg)
 end
 
 ---Takes the current balance as the baseline without logging it (first login of a character).
@@ -676,7 +674,7 @@ local function settleTabText()
 		PanelTemplates_SetNumTabs(AccountantClassicFrame, AC_TABS)
 	end
 
-	PanelTemplates_SetTab(AccountantClassicFrame, AccountantClassicFrameTab1)
+	PanelTemplates_SetTab(AccountantClassicFrame, 1)
 	PanelTemplates_UpdateTabs(AccountantClassicFrame)
 end
 
@@ -1168,52 +1166,48 @@ local function rollToCurrent(serverkey, charkey, charData)
 	end
 end
 
--- WoW Forever hides the realm from add-ons since the November 20, 2026 hotfix
--- (GetRealmName() returns ""), so v2.30.03 and older saved Forever characters under the
--- realm key "". Merge those records back into their realm (see Core/Realm.lua).
-local function repairHiddenRealm()
-	if AC_SERVER == Realm.HIDDEN_KEY or type(Accountant_ClassicSaveData) ~= "table" then return end
+-- On WoW Forever the realm key is the ruleset and region ("PvE (US)", "RP (Asia)", ...),
+-- see Core/Realm.lua. Older versions saved Forever characters under the realm name
+-- ("CAMWOW TW4 Realm 1 PvE"), "" or "Forever <region> <ruleset>"; merge those records
+-- into the current keys.
+local function migrateRealmKeys()
+	if type(Accountant_ClassicSaveData) ~= "table" or not Realm.IsCurrentKey(AC_SERVER) then return end
 	local historyDB = History:GetDB()
-	local historyChars = historyDB and historyDB.chars
-	local hasHidden = Accountant_ClassicSaveData[Realm.HIDDEN_KEY] ~= nil
-		or (type(Accountant_ClassicZoneDB) == "table" and Accountant_ClassicZoneDB[Realm.HIDDEN_KEY] ~= nil)
-	if not hasHidden and historyChars then
-		for _, node in pairs(historyChars) do
-			if type(node) == "table" and node.server == Realm.HIDDEN_KEY then
-				hasHidden = true
-				break
-			end
-		end
-	end
-	if not hasHidden then return end
-
-	local ok, result = pcall(Realm.RepairHidden, {
+	local ctx = {
 		saveData = Accountant_ClassicSaveData,
 		zoneDB = type(Accountant_ClassicZoneDB) == "table" and Accountant_ClassicZoneDB or nil,
-		historyChars = historyChars,
+		historyChars = historyDB and historyDB.chars,
 		history = History,
 		player = AC_PLAYER,
 		server = AC_SERVER,
 		periods = AC_PERIODS,
 		roll = rollToCurrent,
-		mergeExtra = function(src, dst)
-			if CurrencyTracker and CurrencyTracker.Storage and CurrencyTracker.Storage.MergeCharacterData then
-				CurrencyTracker.Storage:MergeCharacterData(src, dst)
-			end
-		end,
-	})
+	}
+	if not Realm.NeedsMigration(ctx) then return end
+
+	local ok, result = pcall(Realm.MigrateToRuleset, ctx)
 	if not ok then
-		printMessage("|cffff2020"..L["Accountant Classic"]..": realm repair failed: "..tostring(result).."|r")
+		addon:PrintMessage("|cffff2020"..L["Accountant Classic"]..": realm migration failed: "..tostring(result).."|r")
 		return
 	end
+
+	-- Remembered character selection ("server\tcharacter") in every profile.
+	local profiles = addon.db and addon.db.profiles
+	for _, p in pairs(profiles or {}) do
+		local selected = type(p) == "table" and p.selectedCharacterKey
+		if selected and result.renamed[selected] then
+			p.selectedCharacterKey = result.renamed[selected]
+		end
+	end
+
 	local fixed = result.merged + result.moved
 	if fixed > 0 then
-		printMessage(format("|cffffd200[%s]: %s|r", L["Accountant Classic"],
-			format(L["Restored the realm of %d character(s) saved without a realm after the WoW Forever update."], fixed)))
-	end
-	if #result.pending > 0 then
-		printMessage(format("|cffffd200[%s]: %s|r", L["Accountant Classic"],
-			format(L["%d character(s) saved without a realm will be restored when they log in."], #result.pending)))
+		addon:PrintMessage(format("|cffffd200[%s]: %s|r", L["Accountant Classic"],
+			format(L["Moved %d WoW Forever character record(s) to their ruleset (PvE, PvP, RP, ...)."], fixed)))
+		if #result.pending > 0 then
+			addon:PrintMessage(format("|cffffd200[%s]: %s|r", L["Accountant Classic"],
+				format(L["%d character(s) will be moved to their ruleset when they log in."], #result.pending)))
+		end
 	end
 end
 
@@ -1344,11 +1338,11 @@ local function updateLog()
 	-- An error in the history ledger must never break the classic logging above.
 	local ok, err = pcall(History.Record, History, AC_SERVER, AC_PLAYER, historyType, diff, AC_CURRMONEY, untracked)
 	if not ok and AccountantClassic_Verbose then
-		printMessage("History error: "..tostring(err))
+		addon:PrintMessage("History error: "..tostring(err))
 	end
 
 	if AccountantClassic_Verbose then
-		printMessage(((diff > 0) and "Gained " or "Lost ")..niceCash(amount).." from "..logtype
+		addon:PrintMessage(((diff > 0) and "Gained " or "Lost ")..niceCash(amount).." from "..logtype
 			..((historyType ~= logtype) and (" (history: "..historyType..")") or ""))
 	end
 
@@ -1379,7 +1373,7 @@ StaticPopupDialogs["ACCOUNTANT_CLASSIC_HISTORY_WIPE"] = {
 	OnAccept = function()
 		History:Wipe()
 		History:Reattach(AC_SERVER, AC_PLAYER, historyLoginInfo())
-		printMessage(L["The history ledger has been deleted."])
+		addon:PrintMessage(L["The history ledger has been deleted."])
 	end,
 	timeout = 0,
 	whileDead = true,
@@ -1391,41 +1385,41 @@ StaticPopupDialogs["ACCOUNTANT_CLASSIC_HISTORY_WIPE"] = {
 historySlash = function(sub)
 	local fmtc = History.FormatCopper
 	if History:IsReadOnly() then
-		printMessage(L["The history ledger was saved by a newer version of Accountant Classic and is read-only."])
+		addon:PrintMessage(L["The history ledger was saved by a newer version of Accountant Classic and is read-only."])
 		return
 	end
 	if sub == "today" then
 		local today = History.DayKey()
 		local totals, summary = History:GetTotals({ char = History.CharKey(AC_SERVER, AC_PLAYER) }, today, today)
-		printMessage(format("History %d - %s", today, AC_PLAYER))
+		addon:PrintMessage(format("History %d - %s", today, AC_PLAYER))
 		local categories = {}
 		for category in pairs(totals) do categories[#categories + 1] = category end
 		tsort(categories)
 		for _, category in ipairs(categories) do
 			local b = totals[category]
 			local kind = History.TRANSFER_CATEGORIES[category] and " (transfer)" or ""
-			printMessage(format("  %s%s: in %s (%d), out %s (%d)", category, kind, fmtc(b.i), b.ni, fmtc(b.o), b.no))
+			addon:PrintMessage(format("  %s%s: in %s (%d), out %s (%d)", category, kind, fmtc(b.i), b.ni, fmtc(b.o), b.no))
 		end
 		local series = History:GetDailySeries({ char = History.CharKey(AC_SERVER, AC_PLAYER) }, today, today)
 		local p = series[1]
-		printMessage(format("  income %s, expense %s, net %s; online %d min (AFK %d)",
+		addon:PrintMessage(format("  income %s, expense %s, net %s; online %d min (AFK %d)",
 			fmtc(summary.income), fmtc(summary.expense), fmtc(summary.net), p.minutes, p.afk))
 	elseif sub == "verify" then
 		local rows, startedToday = History:Verify(AccountantClassic_Profile["data"])
 		local bad = 0
 		for _, r in ipairs(rows) do
 			if not r.ok then bad = bad + 1 end
-			printMessage(format("  %s %s: classic %s / %s, history %s / %s", r.ok and "|cff00ff00OK|r" or "|cffff0000DIFF|r",
+			addon:PrintMessage(format("  %s %s: classic %s / %s, history %s / %s", r.ok and "|cff00ff00OK|r" or "|cffff0000DIFF|r",
 				r.category, fmtc(r.classicIn), fmtc(r.classicOut), fmtc(r.historyIn), fmtc(r.historyOut)))
 		end
 		if bad == 0 then
-			printMessage(format(L["History matches today's classic data (%d categories)."], #rows))
+			addon:PrintMessage(format(L["History matches today's classic data (%d categories)."], #rows))
 		else
-			printMessage(format(L["%d categories differ from today's classic data."], bad))
+			addon:PrintMessage(format(L["%d categories differ from today's classic data."], bad))
 			if startedToday then
-				printMessage(L["History tracking started today, so money logged earlier today exists only in the classic data."])
+				addon:PrintMessage(L["History tracking started today, so money logged earlier today exists only in the classic data."])
 			end
-			printMessage(L["Resetting the Day tab also causes differences; the history ledger is never reset with it."])
+			addon:PrintMessage(L["Resetting the Day tab also causes differences; the history ledger is never reset with it."])
 		end
 	elseif sub == "zones" then
 		local today = History.DayKey()
@@ -1433,25 +1427,25 @@ historySlash = function(sub)
 		local list = {}
 		for mapID, zt in pairs(zones) do list[#list + 1] = { mapID = mapID, t = zt } end
 		tsort(list, function(a, b) return (a.t.i + a.t.o) > (b.t.i + b.t.o) end)
-		printMessage(format("History zones %d - %s", today, AC_PLAYER))
+		addon:PrintMessage(format("History zones %d - %s", today, AC_PLAYER))
 		for _, entry in ipairs(list) do
 			local zt = entry.t
-			printMessage(format("  %s (%d): in %s, out %s", History:GetLocationKeyName(entry.mapID), entry.mapID, fmtc(zt.i), fmtc(zt.o)))
+			addon:PrintMessage(format("  %s (%d): in %s, out %s", History:GetLocationKeyName(entry.mapID), entry.mapID, fmtc(zt.i), fmtc(zt.o)))
 			for subKey, st in pairs(zt.subZones) do
 				local _, subName = History:GetLocationKeyName(entry.mapID, subKey)
-				printMessage(format("    - %s: in %s, out %s", subName or subKey, fmtc(st.i), fmtc(st.o)))
+				addon:PrintMessage(format("    - %s: in %s, out %s", subName or subKey, fmtc(st.i), fmtc(st.o)))
 			end
 		end
 	elseif sub == "stats" then
 		local st = History:GetStats()
 		local total, _, warband = History:GetNetWorth()
-		printMessage(format("History: %d characters (%d deleted), %d days, %d category buckets, %d hours, %d location buckets, %d recent records, ~%.1f KB",
+		addon:PrintMessage(format("History: %d characters (%d deleted), %d days, %d category buckets, %d hours, %d location buckets, %d recent records, ~%.1f KB",
 			st.chars, st.deleted, st.days, st.buckets, st.hours, st.locations, st.recent, st.bytes / 1024))
-		printMessage(format("Net worth: %s%s", fmtc(total), warband and (" (Warband "..fmtc(warband.money)..")") or ""))
+		addon:PrintMessage(format("Net worth: %s%s", fmtc(total), warband and (" (Warband "..fmtc(warband.money)..")") or ""))
 	elseif sub == "wipe" then
 		StaticPopup_Show("ACCOUNTANT_CLASSIC_HISTORY_WIPE")
 	else
-		printMessage("/accountant history today | zones | verify | stats | wipe")
+		addon:PrintMessage("/accountant history today | zones | verify | stats | wipe")
 	end
 end
 
@@ -1475,19 +1469,18 @@ local function accountantSlash(msg)
 	elseif args[1] == 'verbose' then
 		if AccountantClassic_Verbose == nil then
 			AccountantClassic_Verbose = 1
-			printMessage("Verbose Mode On")
+			addon:PrintMessage("Verbose Mode On")
 		else
 			AccountantClassic_Verbose = nil;
-			printMessage("Verbose Mode Off")
+			addon:PrintMessage("Verbose Mode Off")
 		end
 	elseif args[1] == 'week' then
-		printMessage(addon:WeekStart())
+		addon:PrintMessage(addon:WeekStart())
 	elseif args[1] == 'history' then
 		historySlash(args[2])
 	else
-		printMessage("/accountant log\n")
-		printMessage("/accountant currency\n")
-		printMessage("/accountant history [today | zones | verify | stats | wipe]")
+		addon:PrintMessage("/accountant log\n")
+		addon:PrintMessage("/accountant history [today | zones | verify | stats | wipe]")
 	end
 end
 
@@ -1842,7 +1835,7 @@ function AccountantClassic_OnEvent(self, event, ...)
 			primeBaseline()
 		else
 			if AccountantClassic_Verbose then
-				printMessage("Player money changed, starting to update money log ...")
+				addon:PrintMessage("Player money changed, starting to update money log ...")
 			end
 			local pendingLoot = AC_PENDING_LOOT
 			AC_PENDING_LOOT = nil
@@ -1856,7 +1849,7 @@ function AccountantClassic_OnEvent(self, event, ...)
 		end
 	end
 
-	if AccountantClassic_Verbose and AC_LOGTYPE ~= oldType then printMessage("Accountant mode changed to '"..AC_LOGTYPE.."'"); end
+	if AccountantClassic_Verbose and AC_LOGTYPE ~= oldType then addon:PrintMessage("Accountant mode changed to '"..AC_LOGTYPE.."'"); end
 end
 
 ---@param server string
@@ -2032,6 +2025,7 @@ function AccountantClassic_OnShow(self)
 		if private.ZoneBreakdown and private.ZoneBreakdown.RefreshCurrent then
 			private.ZoneBreakdown:RefreshCurrent()
 		end
+
 		-- Set row 18 to be empty so that the total row from all characters will be clean out
 		_G["AccountantClassicFrameRow18Title"].Text:SetText("")
 		_G["AccountantClassicFrameRow18In"].Text:SetText("")
@@ -2107,7 +2101,7 @@ function AccountantClassic_OnMouseUp(self, button)
 end
 
 ---@param msg string
-printMessage = function(msg)
+function addon:PrintMessage(msg)
 	DEFAULT_CHAT_FRAME:AddMessage(msg);
 end
 
@@ -2193,7 +2187,7 @@ function addon:CharacterRemovalProceed(server, character, removeHistory)
 
 	History:OnCharacterRemoved(server, character, removeHistory and true or false)
 
-	printMessage(format(L["|cffffffff\"%s - %s|cffffffff\" character's Accountant Classic data has been removed."], faction_icon..class_color..server, character))
+	addon:PrintMessage(format(L["|cffffffff\"%s - %s|cffffffff\" character's Accountant Classic data has been removed."], faction_icon..class_color..server, character))
 	addon:PopulateCharacterList()
 	if AccountantClassicFrame:IsVisible() then
 		AccountantClassic_OnShow()
@@ -2297,8 +2291,11 @@ function addon:ShowNetMoney(logmode)
 	local diff = 0;
 	if (logmode ~= "Total" and AC_DATA["REPAIRS"][logmode]) then
 		for key in pairs(AC_DATA) do
-			TotalIn = TotalIn + AC_DATA[key][logmode].In;
-			TotalOut = TotalOut + AC_DATA[key][logmode].Out;
+			local modeData = AC_DATA[key] and AC_DATA[key][logmode]
+			if modeData then
+				TotalIn = (TotalIn + modeData.In) or 0;
+				TotalOut = (TotalOut + modeData.Out) or 0;
+			end
 		end
 		if (TotalOut > TotalIn) then
 			diff = TotalOut-TotalIn;
@@ -2328,16 +2325,32 @@ updateLDBText = function()
 	LDB.text = addon:ShowNetMoney(private.constants.ldbDisplayTypes[profile.ldbDisplayType]) or ""
 end
 
----@return string? text Session income and expense lines
-function addon:ShowSessionToolTip()
+---Returns the period of the minimap / LDB tooltip.
+---@return ACLogMode logmode
+---@return string label Localized period name
+function addon:GetTooltipPeriod()
+	local types = private.constants.tooltipDisplayTypes
+	local index = profile and profile.tooltipDisplayType or 1
+	local logmode = types[index] or "Session"
+	local labels = { Session = L["This Session"], Day = L["Today"], Week = L["This Week"], Month = L["This Month"] }
+	return logmode, labels[logmode] or L["This Session"]
+end
+
+---@param logmode ACLogMode? Period to sum up (default: Session)
+---@return string? text Income and expense lines of the period
+function addon:ShowSessionToolTip(logmode)
+	logmode = logmode or "Session"
 	local amoney_str = "";
 
 	local TotalIn = 0;
 	local TotalOut = 0;
 	local diff = 0;
 	for key in pairs(AC_DATA) do
-		TotalIn = TotalIn + AC_DATA[key]["Session"].In;
-		TotalOut = TotalOut + AC_DATA[key]["Session"].Out;
+		local data = AC_DATA[key][logmode]
+		if data then
+			TotalIn = TotalIn + (data.In or 0);
+			TotalOut = TotalOut + (data.Out or 0);
+		end
 	end
 	amoney_str = "|cFFFFFFFF"..L["Total Incomings"]..": "..addon:GetFormattedValue(TotalIn).."\n";
 	amoney_str = amoney_str.."|cFFFFFFFF"..L["Total Outgoings"]..": "..addon:GetFormattedValue(TotalOut).."\n";
@@ -2381,6 +2394,7 @@ function addon:GetCurrentViewContext()
 	end
 	return serverkey, charkey, logmode
 end
+
 local AC_MAXTOOLTIPLINES = private.constants.maxTooltipLines
 ---Shows the zone breakdown tooltip of a row cell.
 ---@param self ACRowColumn
@@ -2459,7 +2473,9 @@ function addon:OnInitialize()
 		end
 		tooltip:AddLine(title);
 		if (profile and profile.showsessiononbutton == true) then
-			tooltip:AddLine(addon:ShowSessionToolTip());
+			local logmode, label = addon:GetTooltipPeriod()
+			tooltip:AddLine(label, 1, 0.82, 0);
+			tooltip:AddLine(addon:ShowSessionToolTip(logmode));
 		end
 		if (profile and profile.showintrotip == true) then
 			tooltip:AddLine(L["Left-Click to open Accountant Classic.\nRight-Click for Accountant Classic options.\nLeft-click and drag to move this button."]);
@@ -2478,16 +2494,10 @@ end
 
 function addon:OnEnable()
 	AC_PLAYER = getPlayerStorageKey()
-	-- The history ledger is read to pick the realm key on Forever, so load it first.
+	-- The history ledger is migrated together with the realm keys, so load it first.
 	History:InitDB()
-	local historyDB = History:GetDB()
-	AC_SERVER = Realm.Resolve(Accountant_ClassicSaveData, historyDB and historyDB.chars,
-		AC_PLAYER, UnitGUID("player"), Client.isForever)
-	repairHiddenRealm()
-	_G.AC_SERVER = AC_SERVER
-	_G.AC_PLAYER = AC_PLAYER
-	private.AC_SERVER = AC_SERVER
-	private.AC_PLAYER = AC_PLAYER
+	AC_SERVER = Realm.Resolve(AC_PLAYER, Client.isForever)
+	migrateRealmKeys()
 	initOptions()
 	copyOptions()
 

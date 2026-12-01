@@ -21,7 +21,7 @@
 ---@field constants ACConstants Static tables shared by all files
 ---@field GetClassColorPrefix fun(classToken: string?): string Returns "|cAARRGGBB" for a class token, or "" when unknown
 ---@field History ACHistory Long-lived history ledger (Core/History.lua)
----@field Realm ACRealm Realm keys and the repair of the hidden Forever realm (Core/Realm.lua)
+---@field Realm ACRealm Realm keys and the Forever ruleset key migration (Core/Realm.lua)
 
 ---@class ACClient
 ---@field projectID integer WOW_PROJECT_ID of the running client
@@ -116,23 +116,23 @@
 -- Realm keys (Core/Realm.lua)
 ------------------------------------------------------------------------
 
----Input of Realm.RepairHidden().
----@class ACRealmRepairContext
+---Input of Realm.MigrateToRuleset().
+---@class ACRealmMigrateContext
 ---@field saveData table<string, table<string, ACCharacterData>> Accountant_ClassicSaveData
 ---@field zoneDB table<string, table<string, table>>? Accountant_ClassicZoneDB
 ---@field historyChars table<string, ACHistoryChar>? Accountant_ClassicHistory.chars
 ---@field history ACHistory? Used to move the history nodes
 ---@field player string Classic key of the logged-in character
----@field server string Resolved realm key of the logged-in character
+---@field server string Realm key of the logged-in character, e.g. "PvE (Asia)"
 ---@field periods ACPeriodRule[] Period rollover rules
 ---@field roll fun(server: string, name: string, charData: ACCharacterData) Rolls a record over to the current periods
----@field mergeExtra? fun(src: ACCharacterData, dst: ACCharacterData) Optional hook to merge module-specific fields before src is removed
 
----Result of Realm.RepairHidden().
----@class ACRealmRepairResult
----@field merged integer Characters merged into an existing record under their realm
----@field moved integer Characters moved to a realm key that had no record of them
----@field pending string[] Characters left under the hidden realm until they log in
+---Result of Realm.MigrateToRuleset().
+---@class ACRealmMigrateResult
+---@field merged integer Characters merged into an existing record under their current key
+---@field moved integer Characters moved to a current key that had no record of them
+---@field pending string[] Characters left under an older key until they log in
+---@field renamed table<string, string> "oldServer\tname" -> "newServer\tname"
 
 ------------------------------------------------------------------------
 -- Constants (Core/Constants.lua)
@@ -151,6 +151,7 @@
 ---@field eventLogTypes table<string, ACActiveLogType> Event name to the log type it switches to
 ---@field events string[] Events registered by the main frame
 ---@field ldbDisplayTypes ACLogMode[] LDB / minimap text period, indexed by profile.ldbDisplayType
+---@field tooltipDisplayTypes ACLogMode[] Minimap / LDB tooltip period, indexed by profile.tooltipDisplayType
 ---@field dateformats string[] Date formats offered in the options, indexed by profile.dateformat
 ---@field maxCharLines integer Rows in the character list (All Chars tab)
 ---@field maxTooltipLines integer Maximum zone lines in a row tooltip
@@ -172,13 +173,14 @@
 ---@field showmoneyinfo boolean Show the floating money frame
 ---@field showmoneyonbutton boolean Show net money on the minimap / LDB button
 ---@field showintrotip boolean Show the intro text in the minimap tooltip
----@field showsessiononbutton boolean Show session income / expense in the minimap tooltip
+---@field showsessiononbutton boolean Show the income / expense of the tooltip period in the minimap tooltip
 ---@field cross_server boolean Show characters of every realm
 ---@field show_allFactions boolean Show characters of both factions
 ---@field trackzone boolean Record which zone money changed in
 ---@field tracksubzone boolean Include the sub-zone when tracking zones
 ---@field breakupnumbers boolean Use thousand separators for gold
 ---@field ldbDisplayType integer Index into constants.ldbDisplayTypes
+---@field tooltipDisplayType integer Index into constants.tooltipDisplayTypes
 ---@field dateformat integer Index into constants.dateformats
 ---@field weekstart integer First day of the week (1 = Sunday)
 ---@field AcFramePoint table? Saved anchor of the main window
@@ -210,6 +212,7 @@
 ---@field totalcash integer Copper on the character at last update
 ---@field faction string? "Alliance", "Horde" or "Neutral"
 ---@field class string? Class token, e.g. "MAGE"
+---@field region string? Region written by test builds of v2.30.08; read and removed by the realm key migration
 ---@field prvday string? Previous day, set when the day rolls over
 ---@field dateweek string? Start of the current week ("mm/dd/yy", see addon:WeekStart())
 ---@field prvdateweek string? Previous week, set when the week rolls over
