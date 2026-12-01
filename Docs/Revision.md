@@ -6,8 +6,20 @@
 
 ## Revision History
 
-### v2.30.09 (Nov. 01, 2026)
+### v2.31.00 (Dec. 01, 2026)
 
+- New feature: Currency Tracker (by kamusis)
+  - Tracks the income and outgoing of every currency, like Accountant Classic does for gold, with the source of each change (quest reward, vendor, loot, world quest, crafting order, ...) and for each period: This Session, Today, Prv. Day, This Week, Prv. Week, This Month, Prv. Month, This Year, Prv. Year and Total
+  - Currency window: open it with the new "Currency" button in the main window, "/ct" or "/accountant currency". Pick the server, the character, the period tab and one or all currencies; hover a row for the currency details
+  - Chat commands under "/ct": "/ct show <period> [id]", "/ct show-all <period>", "/ct status", discovering and tracking more currencies ("/ct discover ..."), and repair commands to reset a currency or to correct the totals against the live balance ("/ct repair ...", "/ct reset <id>"). "/ct help" lists them all
+  - The live balance seen on the first login is saved as a baseline ("Baseline (Initial Balance)"), so the Total matches the game from the start
+  - Near-cap warning: a short message at the top of the screen when a currency reaches 90% of its total cap; configurable with "/ct set-paras near-cap-warning"
+  - Currency names and details come from LibCurrencyInfo; currencies found in game are kept account-wide in the new saved variable Accountant_Classic_CurrencyDB
+  - Periods roll over together with the gold data and follow the same "Start of Week" option
+  - New strings translated in English, Simplified Chinese and Traditional Chinese
+- WoW Forever
+  - Currency data is saved under the same "<ruleset> (<region>)" realm key and full character name ("First-Surname") as the gold data, and is merged together with it when the older realm keys are migrated (PR #28)
+  - Currency records saved under the first name only (e.g. "Aru" instead of "Aru-Karu") by test builds are moved to the full character name
 - ToC update to support WoW 12.1.7
 
 ### v2.30.08 (Nov. 30, 2026)
