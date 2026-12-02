@@ -6,6 +6,14 @@ local COL = {
     OUT_X  = 420,  OUT_W  = 90,  -- Outgoing (right aligned)
     NET_X  = 500,  NET_W  = 90,  -- Net (right aligned)
 }
+-- Column dividers (frame coordinates; the header row and rows start at x = 21):
+-- after the name, and 8 px after the right edge of each right-aligned number column.
+COL.DIVIDERS = {
+    21 + COL.NAME_X + COL.NAME_W + 4, -- Currency | Cap
+    21 + COL.TOTL_X + COL.TOTL_W + 8, -- Cap | Income
+    21 + COL.IN_X + COL.IN_W + 8,     -- Income | Outgoing
+    21 + COL.OUT_X + COL.OUT_W + 8,   -- Outgoing | Net
+}
 -- CurrencyFrame.lua
 -- Minimal standalone Currency Tracker UI skeleton per design doc
 -- Note: UI renders only; no changes to CLI logic or storage semantics.
@@ -1148,6 +1156,11 @@ function UI:Initialize()
     f:RegisterForDrag("LeftButton")
     f:SetClampedToScreen(true)
     
+    -- Column dividers matching this window's columns
+    if not f.ColumnDividers and AccountantClassic_CreateColumnDividers then
+        f.ColumnDividers = AccountantClassic_CreateColumnDividers(f, COL.DIVIDERS, 91, 471)
+    end
+
     -- Set character portrait
     local portrait = _G[f:GetName() .. "Portrait"]
     if portrait then

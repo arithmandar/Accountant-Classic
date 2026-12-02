@@ -428,6 +428,7 @@ AccountantClassicTabButtonMixin = {}
 
 ---@class ACMainFrame : Frame
 ---@field Portrait Texture
+---@field ColumnDividers Texture[]
 ---@field TitleText FontString
 ---@field Source FontString
 ---@field In FontString
