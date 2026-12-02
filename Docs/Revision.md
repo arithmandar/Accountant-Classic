@@ -6,6 +6,11 @@
 
 ## Revision History
 
+### v2.31.01 (Dec. 02, 2026)
+
+- Fix:
+  - Corrected the path for LibCurrencyInfo include in the XML file.
+
 ### v2.31.00 (Dec. 02, 2026)
 
 - New feature: Currency Tracker (by kamusis)
