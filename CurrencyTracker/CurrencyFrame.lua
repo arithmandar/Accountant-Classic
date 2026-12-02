@@ -396,43 +396,20 @@ local function UpdateTabVisuals(selectedIndex)
             else
                 tab:SetWidth(minWidth)
             end
-
-            -- Toggle atlas layers to emulate selected vs normal (use parentKey regions)
-            local leftActive   = tab.LeftActive
-            local midActive    = tab.MiddleActive
-            local rightActive  = tab.RightActive
-            local leftNorm     = tab.Left
-            local midNorm      = tab.Middle
-            local rightNorm    = tab.Right
-
-            local selected = (i == selectedIndex)
-            if leftActive and midActive and rightActive and leftNorm and midNorm and rightNorm then
-                if selected then
-                    leftActive:Show(); midActive:Show(); rightActive:Show()
-                    leftNorm:Hide();   midNorm:Hide();   rightNorm:Hide()
-                else
-                    leftActive:Hide(); midActive:Hide(); rightActive:Hide()
-                    leftNorm:Show();   midNorm:Show();   rightNorm:Show()
-                end
-            end
         end
     end
 
-    -- Let Blizzard PanelTemplates manage selection edge cases as well
-    if frame then
-        -- Retail uses .numTabs while classics use SetNumTabs API; safe to set both
-        frame.numTabs = 10
-        if PanelTemplates_SetNumTabs then
-            PanelTemplates_SetNumTabs(frame, 10)
-        end
+    -- Selected / normal tab textures and fonts are handled by PanelTemplates, like the
+    -- tabs of the main window (Core/Tabs.lua). PanelTemplates_SetTab() takes the tab id;
+    -- passing the tab button never matched any tab, so every tab was drawn unselected.
+    frame.numTabs = 10
+    if PanelTemplates_SetNumTabs then
+        PanelTemplates_SetNumTabs(frame, 10)
+    end
+    if PanelTemplates_SetTab then
+        PanelTemplates_SetTab(frame, selectedIndex or 1)
+    else
         frame.selectedTab = selectedIndex or 1
-        local selectedTab = _G[parentName .. "Tab" .. (selectedIndex or 1)]
-        if selectedTab and PanelTemplates_SetTab then
-            PanelTemplates_SetTab(frame, selectedTab)
-        end
-        if PanelTemplates_UpdateTabs then
-            PanelTemplates_UpdateTabs(frame)
-        end
     end
 
     -- Apply two-row layout now and also on next frame to win any last-minute updates
@@ -1151,6 +1128,7 @@ local function OnTimeframeTabClicked(self, button, down)
     local newTimeframe = timeframeMap[self:GetID()]
     if newTimeframe then
         currentTimeframe = newTimeframe
+        if PlaySound then PlaySound(841) end -- same click sound as the main window tabs
         -- Update tab selected visuals to mirror Gold
         UpdateTabVisuals(self:GetID())
         RefreshView()

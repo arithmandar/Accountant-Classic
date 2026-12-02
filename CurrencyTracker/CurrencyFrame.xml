@@ -717,9 +717,12 @@
 				</Anchors>
 				<Scripts>
 					<OnClick>
-						HideUIPanel(self:GetParent());
-						if _G.AccountantClassicFrame then
-							ShowUIPanel(_G.AccountantClassicFrame);
+						-- Show(), not ShowUIPanel(): the panel manager would move the main window.
+						if _G.Accountant_Classic and _G.Accountant_Classic.ShowMainWindow then
+							_G.Accountant_Classic:ShowMainWindow(self:GetParent());
+						else
+							self:GetParent():Hide();
+							if _G.AccountantClassicFrame then _G.AccountantClassicFrame:Show(); end
 						end
 					</OnClick>
 				</Scripts>

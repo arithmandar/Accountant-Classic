@@ -423,6 +423,42 @@ local function arrangeAccountantClassicFrame()
 	f:SetPoint(point or "TOPLEFT", nil, relativePoint or "TOPLEFT", ofsx or 0, ofsy or -104)
 end
 
+---Puts frame on the screen position (top-left corner) of from, with the same scale and
+---alpha, so that switching between the gold and the currency window keeps the window in
+---place.
+---@param frame Frame
+---@param from Frame
+local function placeOver(frame, from)
+	local left, top = from:GetLeft(), from:GetTop()
+	if not (left and top) then return end
+	frame:SetScale(from:GetScale())
+	frame:SetAlpha(from:GetAlpha())
+	local ratio = from:GetEffectiveScale() / frame:GetEffectiveScale()
+	frame:ClearAllPoints()
+	frame:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", left * ratio, top * ratio)
+end
+
+---Switches from the main window to the currency window, shown where the main window is.
+function addon:ShowCurrencyWindow()
+	if not (CurrencyTracker and CurrencyTracker.OpenUI) then return end
+	local main = _G["AccountantClassicFrame"]
+	local currency = _G["AccountantClassicCurrencyFrame"]
+	if main and main:IsShown() then
+		if currency then placeOver(currency, main) end
+		main:Hide()
+	end
+	CurrencyTracker:OpenUI(true)
+end
+
+---Switches back to the main window. The main window keeps its own saved position: it is
+---shown with Show(), not ShowUIPanel(), which would move it to the UI panel area.
+---@param from Frame? The window to close, e.g. the currency window
+function addon:ShowMainWindow(from)
+	if from then from:Hide() end
+	arrangeAccountantClassicFrame()
+	_G["AccountantClassicFrame"]:Show()
+end
+
 local setupServerDropDown, setupFactionDropDown, setupCharacterDropDown
 
 -- Not every event exists on every client flavour (e.g. PLAYER_INTERACTION_MANAGER_*),
@@ -1469,7 +1505,7 @@ local function accountantSlash(msg)
 	-- Silence linter about discarding return values; we only need the callback side-effect.
 	local _ = gsub(msg, "[_%w]+", helper)
 	if args[1] == 'log'  then
-		ShowUIPanel(AccountantClassicFrame)
+		addon:ShowMainWindow()
 	elseif args[1] == 'currency' or args[1] == 'ct' then
 		if CurrencyTracker and CurrencyTracker.OpenUI then
 			CurrencyTracker:OpenUI()

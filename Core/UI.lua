@@ -127,10 +127,7 @@ local resetBtn = createActionButton("AccountantClassicFrameResetButton", ACCLOC_
 	AccountantClassic_ResetData()
 end)
 createActionButton("AccountantClassicFrameCurrencyButton", ACCLOC_CURRENCY or "Currency", btnWidth, "TOPRIGHT", resetBtn, "TOPLEFT", 2, 0, function()
-	HideUIPanel(frame)
-	if CurrencyTracker and CurrencyTracker.OpenUI then
-		CurrencyTracker:OpenUI()
-	end
+	_G.Accountant_Classic:ShowCurrencyWindow()
 end)
 
 local money = CreateFrame("Frame", "AccountantClassicMoneyFrame", frame, "SmallMoneyFrameTemplate")
