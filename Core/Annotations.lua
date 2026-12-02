@@ -22,6 +22,7 @@
 ---@field GetClassColorPrefix fun(classToken: string?): string Returns "|cAARRGGBB" for a class token, or "" when unknown
 ---@field History ACHistory Long-lived history ledger (Core/History.lua)
 ---@field Realm ACRealm Realm keys and the Forever ruleset key migration (Core/Realm.lua)
+---@field SelectTab fun(id: integer) Selects and shows a tab of the main window (Core/Core.lua)
 
 ---@class ACClient
 ---@field projectID integer WOW_PROJECT_ID of the running client
@@ -126,6 +127,7 @@
 ---@field server string Realm key of the logged-in character, e.g. "PvE (Asia)"
 ---@field periods ACPeriodRule[] Period rollover rules
 ---@field roll fun(server: string, name: string, charData: ACCharacterData) Rolls a record over to the current periods
+---@field mergeExtra fun(src: ACCharacterData, dst: ACCharacterData)? Merges the fields Realm does not know (CurrencyTracker data) when two records are merged
 
 ---Result of Realm.MigrateToRuleset().
 ---@class ACRealmMigrateResult
@@ -427,6 +429,7 @@ AccountantClassicTabButtonMixin = {}
 
 ---@class ACMainFrame : Frame
 ---@field Portrait Texture
+---@field ColumnDividers Texture[]
 ---@field TitleText FontString
 ---@field Source FontString
 ---@field In FontString

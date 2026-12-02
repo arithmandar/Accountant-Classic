@@ -134,6 +134,34 @@ local function getPlayerStorageKey()
 
     return storageKey
 end
+private.GetPlayerStorageKey = getPlayerStorageKey
+
+---Returns the storage key for the current character.
+---@return string
+function addon:GetPlayerStorageKey()
+	return getPlayerStorageKey()
+end
+
+---Returns the active player key.
+---@return string
+function addon:GetCurrentPlayer()
+	return AC_PLAYER or getPlayerStorageKey()
+end
+
+---Returns the active server key.
+---@return string
+function addon:GetCurrentServer()
+	-- Before OnEnable AC_SERVER is not set yet; resolve it the same way (on Forever the
+	-- client realm is "", which would create records under the hidden realm key).
+	return AC_SERVER or Realm.Resolve(getPlayerStorageKey(), Client.isForever)
+end
+
+---Returns the user-facing realm label for a stored realm key.
+---@param serverkey string
+---@return string
+function addon:GetRealmDisplayName(serverkey)
+	return Realm.DisplayName(serverkey, L["Unknown Realm"])
+end
 
 local AC_FACTION = UnitFactionGroup("player")
 local _, AC_CLASS = UnitClass("player")
@@ -393,6 +421,46 @@ local function arrangeAccountantClassicFrame()
 	f:ClearAllPoints()
 	f:SetParent(UIParent)
 	f:SetPoint(point or "TOPLEFT", nil, relativePoint or "TOPLEFT", ofsx or 0, ofsy or -104)
+end
+
+---The main window and the currency window share one position: profile.AcFramePoint.
+---Moving either window updates it, and both windows are shown there.
+
+---Applies the shared scale, alpha and saved position to frame.
+---@param frame Frame
+function addon:ApplyWindowPosition(frame)
+	if not (frame and profile) then return end
+	frame:SetScale(profile.scale)
+	frame:SetAlpha(profile.alpha)
+	local point, _, relativePoint, ofsx, ofsy = unpack(profile.AcFramePoint)
+	frame:ClearAllPoints()
+	frame:SetPoint(point or "TOPLEFT", UIParent, relativePoint or "TOPLEFT", ofsx or 0, ofsy or -104)
+end
+
+---Saves the position of frame (after dragging) as the shared window position.
+---@param frame Frame
+function addon:SaveWindowPosition(frame)
+	if not profile then return end
+	local a, _, c, d, e = frame:GetPoint()
+	if not a then return end
+	profile.AcFramePoint = { a, "UIParent", c, d, e }
+end
+
+---Switches from the main window to the currency window.
+function addon:ShowCurrencyWindow()
+	if not (CurrencyTracker and CurrencyTracker.OpenUI) then return end
+	local main = _G["AccountantClassicFrame"]
+	if main then main:Hide() end
+	CurrencyTracker:OpenUI(true) -- the currency window applies the shared position on show
+end
+
+---Switches back to the main window, shown at the shared position. Uses Show(), not
+---ShowUIPanel(), which would move it to the UI panel area.
+---@param from Frame? The window to close, e.g. the currency window
+function addon:ShowMainWindow(from)
+	if from then from:Hide() end
+	arrangeAccountantClassicFrame()
+	_G["AccountantClassicFrame"]:Show()
 end
 
 local setupServerDropDown, setupFactionDropDown, setupCharacterDropDown
@@ -1156,6 +1224,12 @@ local function migrateRealmKeys()
 		server = AC_SERVER,
 		periods = AC_PERIODS,
 		roll = rollToCurrent,
+		mergeExtra = function(src, dst)
+			local storage = CurrencyTracker and CurrencyTracker.Storage
+			if storage and storage.MergeCharacterData then
+				storage:MergeCharacterData(src, dst)
+			end
+		end,
 	}
 	if not Realm.NeedsMigration(ctx) then return end
 
@@ -1435,7 +1509,11 @@ local function accountantSlash(msg)
 	-- Silence linter about discarding return values; we only need the callback side-effect.
 	local _ = gsub(msg, "[_%w]+", helper)
 	if args[1] == 'log'  then
-		ShowUIPanel(AccountantClassicFrame)
+		addon:ShowMainWindow()
+	elseif args[1] == 'currency' or args[1] == 'ct' then
+		if CurrencyTracker and CurrencyTracker.OpenUI then
+			CurrencyTracker:OpenUI()
+		end
 	elseif args[1] == 'verbose' then
 		if AccountantClassic_Verbose == nil then
 			AccountantClassic_Verbose = 1
@@ -2063,8 +2141,7 @@ end
 ---@param button string
 function AccountantClassic_OnMouseUp(self, button)
 	self:StopMovingOrSizing();
-	local a, b, c, d, e = self:GetPoint()
-	profile.AcFramePoint = { a, b, c, d, e }
+	addon:SaveWindowPosition(self)
 	if private.ZoneBreakdown and private.ZoneBreakdown.UpdatePosition then
 		private.ZoneBreakdown:UpdatePosition()
 	end
@@ -2516,6 +2593,12 @@ function addon:OnEnable()
 	addon:PopulateCharacterList()
 	
 	self:Refresh()
+	if CurrencyTracker and CurrencyTracker.Initialize then
+		CurrencyTracker:Initialize()
+		if CurrencyTracker.Enable then
+			CurrencyTracker:Enable()
+		end
+	end
 end
 
 ---Shows or hides the main window.
@@ -2547,6 +2630,17 @@ function addon:Refresh()
 end
 
 ---Minimap / LDB button click: toggles the main window.
+---Selects a tab of the main window and refreshes it. Called by the tab buttons
+---(Core/Tabs.lua); AC_CURRTAB is local to this file, so the tabs cannot set it directly.
+---@param id integer
+function private.SelectTab(id)
+	LibDD:CloseDropDownMenus()
+	PanelTemplates_SetTab(AccountantClassicFrame, id)
+	AC_CURRTAB = id
+	PlaySound(841)
+	AccountantClassic_OnShow()
+end
+
 function AccountantClassic_ButtonOnClick()
 	if AccountantClassicFrame:IsVisible() then
 		AccountantClassicFrame:Hide();
@@ -2555,56 +2649,3 @@ function AccountantClassic_ButtonOnClick()
 	end
 end
 
-AccountantClassicTabButtonMixin = {};
-
-function AccountantClassicTabButtonMixin:OnLoad()
-	local TabText = private.constants.tabText
-	local i = self:GetID()
-	
-	self:SetFrameLevel(self:GetFrameLevel() + 4);
-	self:RegisterEvent("DISPLAY_SIZE_CHANGED");
-	self.Text:SetText(TabText[i]);
-end
-
----@param self ACTab
-local function updateTabResize(self)
-	if (Client.isAnyClassic) then
-		PanelTemplates_TabResize(self, 0, nil, 36, 88);
-	else
-		local parent = self:GetParent() --[[@as ACMainFrame]]
-		PanelTemplates_TabResize(self, parent.tabPadding, nil, parent.minTabWidth, parent.maxTabWidth);
-	end
-end
-
----@param event string
----@param ... any
-function AccountantClassicTabButtonMixin:OnEvent(event, ...)
-	if self:IsVisible() then
-		updateTabResize(self)
-	end
-end
-
-function AccountantClassicTabButtonMixin:OnShow()
-	updateTabResize(self)
-end
-
-function AccountantClassicTabButtonMixin:OnEnter()
-	local TabTooltipText = private.constants.tabTooltipText
-	local i = self:GetID()
-	
-	GameTooltip:SetOwner(self, "ANCHOR_RIGHT");
-	GameTooltip:SetText(TabTooltipText[i], 1.0, 0.82, 0);
-end
-
-function AccountantClassicTabButtonMixin:OnLeave()
-	GameTooltip_Hide();
-end
-
-function AccountantClassicTabButtonMixin:OnClick()
-	local id = self:GetID()
-	LibDD:CloseDropDownMenus()
-	PanelTemplates_SetTab(AccountantClassicFrame, id)
-	AC_CURRTAB = id
-	PlaySound(841)
-	AccountantClassic_OnShow()
-end
