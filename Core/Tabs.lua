@@ -52,26 +52,40 @@ local function createRetailTabTextures(tab)
 	tab.Text = text
 end
 
----@param parent ACMainFrame
----@param index integer
----@param text string
+---Creates a bottom tab button styled for the running client: CharacterFrameTabButtonTemplate
+---on Classic clients, the uiframe-tab atlases on Retail. Used by the main window and the
+---currency window.
+---@param parent Frame
+---@param name string Global name
+---@param id integer
+---@param text string?
 ---@return ACTab
-local function createTab(parent, index, text)
+function AccountantClassic_CreateTabButton(parent, name, id, text)
 	local template
 	if Client.isAnyClassic then
 		template = "CharacterFrameTabButtonTemplate"
 	end
 
-	local tab = CreateFrame("Button", parent:GetName().."Tab"..index, parent, template) --[[@as ACTab]]
-	tab:SetID(index)
+	local tab = CreateFrame("Button", name, parent, template) --[[@as ACTab]]
+	tab:SetID(id)
 	tab:SetSize(10, 32)
 	if not template then
 		createRetailTabTextures(tab)
 	else
-		tab.Text = tab.Text or _G[tab:GetName().."Text"]
+		tab.Text = tab.Text or _G[name.."Text"]
 	end
+	if text then
+		tab.Text:SetText(text)
+	end
+	return tab
+end
 
-	tab.Text:SetText(text)
+---@param parent ACMainFrame
+---@param index integer
+---@param text string
+---@return ACTab
+local function createTab(parent, index, text)
+	local tab = AccountantClassic_CreateTabButton(parent, parent:GetName().."Tab"..index, index, text)
 	tab:SetScript("OnEnter", AccountantClassicTabButtonMixin.OnEnter)
 	tab:SetScript("OnLeave", AccountantClassicTabButtonMixin.OnLeave)
 	tab:SetScript("OnClick", AccountantClassicTabButtonMixin.OnClick)
