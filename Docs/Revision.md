@@ -6,7 +6,7 @@
 
 ## Revision History
 
-### v2.31.00 (Dec. 01, 2026)
+### v2.31.00 (Dec. 02, 2026)
 
 - New feature: Currency Tracker (by kamusis)
   - Tracks the income and outgoing of every currency, like Accountant Classic does for gold, with the source of each change (quest reward, vendor, loot, world quest, crafting order, ...) and for each period: This Session, Today, Prv. Day, This Week, Prv. Week, This Month, Prv. Month, This Year, Prv. Year and Total
