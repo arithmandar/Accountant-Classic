@@ -4,6 +4,9 @@
 -----------------------------------------------------------------------------------------------------
 
 local _G = getfenv(0)
+local LibStub = _G.LibStub
+-- UIDropDownMenu
+local LibDD = LibStub:GetLibrary("LibUIDropDownMenu-4.0") --[[@as ACLibUIDropDownMenu]]
 ---@class ACNamespace
 local private = select(2, ...)
 
@@ -101,4 +104,58 @@ function AccountantClassic_CreateTabs(parent)
 	end
 	tabs[11]:SetPoint("BOTTOMRIGHT", parent, "BOTTOMRIGHT", Client.isAnyClassic and 0 or -5, -20)
 	return tabs
+end
+
+AccountantClassicTabButtonMixin = {};
+
+function AccountantClassicTabButtonMixin:OnLoad()
+	local TabText = private.constants.tabText
+	local i = self:GetID()
+	
+	self:SetFrameLevel(self:GetFrameLevel() + 4);
+	self:RegisterEvent("DISPLAY_SIZE_CHANGED");
+	self.Text:SetText(TabText[i]);
+end
+
+---@param self ACTab
+local function updateTabResize(self)
+	if (Client.isAnyClassic) then
+		PanelTemplates_TabResize(self, 0, nil, 36, 88);
+	else
+		local parent = self:GetParent() --[[@as ACMainFrame]]
+		PanelTemplates_TabResize(self, parent.tabPadding, nil, parent.minTabWidth, parent.maxTabWidth);
+	end
+end
+
+---@param event string
+---@param ... any
+function AccountantClassicTabButtonMixin:OnEvent(event, ...)
+	if self:IsVisible() then
+		updateTabResize(self)
+	end
+end
+
+function AccountantClassicTabButtonMixin:OnShow()
+	updateTabResize(self)
+end
+
+function AccountantClassicTabButtonMixin:OnEnter()
+	local TabTooltipText = private.constants.tabTooltipText
+	local i = self:GetID()
+	
+	GameTooltip:SetOwner(self, "ANCHOR_RIGHT");
+	GameTooltip:SetText(TabTooltipText[i], 1.0, 0.82, 0);
+end
+
+function AccountantClassicTabButtonMixin:OnLeave()
+	GameTooltip_Hide();
+end
+
+function AccountantClassicTabButtonMixin:OnClick()
+	local id = self:GetID()
+	LibDD:CloseDropDownMenus()
+	PanelTemplates_SetTab(AccountantClassicFrame, id)
+	AC_CURRTAB = id
+	PlaySound(841)
+	AccountantClassic_OnShow()
 end
