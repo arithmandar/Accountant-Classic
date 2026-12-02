@@ -22,6 +22,7 @@
 ---@field GetClassColorPrefix fun(classToken: string?): string Returns "|cAARRGGBB" for a class token, or "" when unknown
 ---@field History ACHistory Long-lived history ledger (Core/History.lua)
 ---@field Realm ACRealm Realm keys and the Forever ruleset key migration (Core/Realm.lua)
+---@field SelectTab fun(id: integer) Selects and shows a tab of the main window (Core/Core.lua)
 
 ---@class ACClient
 ---@field projectID integer WOW_PROJECT_ID of the running client
