@@ -4,7 +4,7 @@ local COL = {
     TOTL_X = 200,  TOTL_W = 80, -- TotalMax (right aligned)
     IN_X   = 320,  IN_W   = 90,  -- Income (right aligned)
     OUT_X  = 420,  OUT_W  = 90,  -- Outgoing (right aligned)
-    NET_X  = 520,  NET_W  = 90,  -- Net (right aligned)
+    NET_X  = 500,  NET_W  = 90,  -- Net (right aligned)
 }
 -- CurrencyFrame.lua
 -- Minimal standalone Currency Tracker UI skeleton per design doc
