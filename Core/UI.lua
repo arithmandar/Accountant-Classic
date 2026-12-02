@@ -62,6 +62,8 @@ end
 frame.Portrait = texture(frame, "AccountantClassicFramePortrait", "BACKGROUND", nil, 60, 60, "TOPLEFT", frame, "TOPLEFT", 7, -6)
 texture(frame, "AccountantClassicFrameLeft", "ARTWORK", "Interface\\AddOns\\Accountant_Classic\\Images\\AccountantClassicFrame-Left", 512, 512, "TOPLEFT")
 texture(frame, "AccountantClassicFrameRight", "ARTWORK", "Interface\\AddOns\\Accountant_Classic\\Images\\AccountantClassicFrame-Right", 128, 512, "TOPLEFT", frame, "TOPLEFT", 512, 0)
+-- Source | In | Out
+frame.ColumnDividers = AccountantClassic_CreateColumnDividers(frame, { 308, 468 }, 91, 471)
 label(frame, "AccountantClassicFrameTitleText", "TitleText", "GameFontHighlight", "TOP", frame, "TOP", 0, -21, 620, 14):SetText("ACCLOC_TITLE")
 label(frame, "AccountantClassicFrameSource", "Source", "GameFontHighlight", "TOPLEFT", frame, "TOPLEFT", 24, -93)
 label(frame, "AccountantClassicFrameIn", "In", "GameFontHighlight", "TOPRIGHT", frame, "TOPLEFT", 460, -93)
