@@ -2630,6 +2630,17 @@ function addon:Refresh()
 end
 
 ---Minimap / LDB button click: toggles the main window.
+---Selects a tab of the main window and refreshes it. Called by the tab buttons
+---(Core/Tabs.lua); AC_CURRTAB is local to this file, so the tabs cannot set it directly.
+---@param id integer
+function private.SelectTab(id)
+	LibDD:CloseDropDownMenus()
+	PanelTemplates_SetTab(AccountantClassicFrame, id)
+	AC_CURRTAB = id
+	PlaySound(841)
+	AccountantClassic_OnShow()
+end
+
 function AccountantClassic_ButtonOnClick()
 	if AccountantClassicFrame:IsVisible() then
 		AccountantClassicFrame:Hide();

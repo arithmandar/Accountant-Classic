@@ -5,8 +5,6 @@
 
 local _G = getfenv(0)
 local LibStub = _G.LibStub
--- UIDropDownMenu
-local LibDD = LibStub:GetLibrary("LibUIDropDownMenu-4.0") --[[@as ACLibUIDropDownMenu]]
 ---@class ACNamespace
 local private = select(2, ...)
 
@@ -152,10 +150,5 @@ function AccountantClassicTabButtonMixin:OnLeave()
 end
 
 function AccountantClassicTabButtonMixin:OnClick()
-	local id = self:GetID()
-	LibDD:CloseDropDownMenus()
-	PanelTemplates_SetTab(AccountantClassicFrame, id)
-	AC_CURRTAB = id
-	PlaySound(841)
-	AccountantClassic_OnShow()
+	private.SelectTab(self:GetID())
 end
