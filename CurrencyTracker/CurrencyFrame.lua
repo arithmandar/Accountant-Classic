@@ -330,12 +330,37 @@ end
 
 -- Ensure tab visuals and sizes follow Gold Tracker conventions at runtime
 -- Reusable two-row layout applied after PanelTemplates updates
+-- Creates the 10 timeframe tabs with the same button style as the main window tabs
+-- (Core/Tabs.lua): CharacterFrameTabButtonTemplate on Classic, atlas textures on Retail.
+local function CreateTimeframeTabs(frame)
+    if not (frame and AccountantClassic_CreateTabButton) then return end
+    local parentName = frame:GetName()
+    for i = 1, 10 do
+        local name = parentName .. "Tab" .. i
+        local tab = _G[name]
+        if not tab then
+            tab = AccountantClassic_CreateTabButton(frame, name, i)
+            if not (addonTable.Client and addonTable.Client.isAnyClassic) then
+                -- Let SetText()/GetText() and the selected (disabled) font work on Retail
+                tab:SetFontString(tab.Text)
+                tab:SetNormalFontObject(GameFontNormalSmall)
+                tab:SetHighlightFontObject(GameFontHighlightSmall)
+                tab:SetDisabledFontObject(GameFontHighlightSmall)
+            end
+            tab:SetFrameLevel(tab:GetFrameLevel() + 4) -- as the main window tabs
+        end
+        frame["Tab" .. i] = tab
+    end
+end
+
 local function ApplyTwoRowLayout()
     local frame = GetRootFrame()
     if not frame then return end
     local parentName = frame:GetName()
-    local xStart, yStart = 15, -20
-    local xGap, yRow = 5, -32
+    -- Same offsets as the main window tabs (AccountantClassic_CreateTabs)
+    local classic = addonTable.Client and addonTable.Client.isAnyClassic
+    local xStart, yStart = classic and 5 or 15, -20
+    local xGap, yRow = classic and -20 or 5, classic and -26 or -32
 
     local tab1 = _G[parentName .. "Tab1"]
     if tab1 then
@@ -394,7 +419,10 @@ local function UpdateTabVisuals(selectedIndex)
             end
             local textWidth = textFS and textFS:GetStringWidth() or 0
             local minWidth = math.max((textWidth or 0) + 20, 60)
-            if PanelTemplates_TabResize then
+            if addonTable.Client and addonTable.Client.isAnyClassic and PanelTemplates_TabResize then
+                -- Same sizing as the main window tabs on Classic
+                PanelTemplates_TabResize(tab, 0, nil, 36, 88)
+            elseif PanelTemplates_TabResize then
                 -- Padding 25 closely matches Gold spacing on Retail
                 PanelTemplates_TabResize(tab, 25)
                 -- Guard: PanelTemplates_TabResize may not always expand for very short text
@@ -1184,7 +1212,16 @@ function UI:Initialize()
     -- Load saved state
     LoadUIState()
     
-    -- Wire timeframe tabs
+    -- Close button: same offsets as the main window (Core/UI.lua)
+    local closeBtn = _G[f:GetName() .. "CloseButton"]
+    if closeBtn and addonTable.Client and addonTable.Client.isAnyClassic then
+        closeBtn:ClearAllPoints()
+        closeBtn:SetPoint("TOPRIGHT", f, "TOPRIGHT", 3, -12)
+    end
+
+    -- Create and wire timeframe tabs
+    CreateTimeframeTabs(f)
+    ApplyTwoRowLayout()
     for i = 1, 10 do -- Wire all 10 timeframe tabs
         local tab = f["Tab" .. i]
         if tab then
