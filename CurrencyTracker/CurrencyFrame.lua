@@ -1204,6 +1204,17 @@ function UI:Initialize()
         end)
     end
 
+    -- Use the same position, scale and alpha as the main window
+    if rootFrame and not rootFrame._ct_onShowPosHooked then
+        rootFrame:HookScript("OnShow", function(f)
+            local addon = _G.Accountant_Classic
+            if addon and addon.ApplyWindowPosition then
+                addon:ApplyWindowPosition(f)
+            end
+        end)
+        rootFrame._ct_onShowPosHooked = true
+    end
+
     -- Also re-apply on size changes (some UIs resize after show)
     if rootFrame and not rootFrame._ct_onSizeHooked then
         rootFrame:HookScript("OnSizeChanged", function()
@@ -1347,6 +1358,11 @@ end
 
 local function OnMouseUp(frame, button)
     frame:StopMovingOrSizing()
+    -- Shared with the main window (profile.AcFramePoint)
+    local addon = _G.Accountant_Classic
+    if addon and addon.SaveWindowPosition then
+        addon:SaveWindowPosition(frame)
+    end
 end
 
 local function OnEvent(frame, event, ...)

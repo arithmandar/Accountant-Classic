@@ -423,35 +423,39 @@ local function arrangeAccountantClassicFrame()
 	f:SetPoint(point or "TOPLEFT", nil, relativePoint or "TOPLEFT", ofsx or 0, ofsy or -104)
 end
 
----Puts frame on the screen position (top-left corner) of from, with the same scale and
----alpha, so that switching between the gold and the currency window keeps the window in
----place.
+---The main window and the currency window share one position: profile.AcFramePoint.
+---Moving either window updates it, and both windows are shown there.
+
+---Applies the shared scale, alpha and saved position to frame.
 ---@param frame Frame
----@param from Frame
-local function placeOver(frame, from)
-	local left, top = from:GetLeft(), from:GetTop()
-	if not (left and top) then return end
-	frame:SetScale(from:GetScale())
-	frame:SetAlpha(from:GetAlpha())
-	local ratio = from:GetEffectiveScale() / frame:GetEffectiveScale()
+function addon:ApplyWindowPosition(frame)
+	if not (frame and profile) then return end
+	frame:SetScale(profile.scale)
+	frame:SetAlpha(profile.alpha)
+	local point, _, relativePoint, ofsx, ofsy = unpack(profile.AcFramePoint)
 	frame:ClearAllPoints()
-	frame:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", left * ratio, top * ratio)
+	frame:SetPoint(point or "TOPLEFT", UIParent, relativePoint or "TOPLEFT", ofsx or 0, ofsy or -104)
 end
 
----Switches from the main window to the currency window, shown where the main window is.
+---Saves the position of frame (after dragging) as the shared window position.
+---@param frame Frame
+function addon:SaveWindowPosition(frame)
+	if not profile then return end
+	local a, _, c, d, e = frame:GetPoint()
+	if not a then return end
+	profile.AcFramePoint = { a, "UIParent", c, d, e }
+end
+
+---Switches from the main window to the currency window.
 function addon:ShowCurrencyWindow()
 	if not (CurrencyTracker and CurrencyTracker.OpenUI) then return end
 	local main = _G["AccountantClassicFrame"]
-	local currency = _G["AccountantClassicCurrencyFrame"]
-	if main and main:IsShown() then
-		if currency then placeOver(currency, main) end
-		main:Hide()
-	end
-	CurrencyTracker:OpenUI(true)
+	if main then main:Hide() end
+	CurrencyTracker:OpenUI(true) -- the currency window applies the shared position on show
 end
 
----Switches back to the main window. The main window keeps its own saved position: it is
----shown with Show(), not ShowUIPanel(), which would move it to the UI panel area.
+---Switches back to the main window, shown at the shared position. Uses Show(), not
+---ShowUIPanel(), which would move it to the UI panel area.
 ---@param from Frame? The window to close, e.g. the currency window
 function addon:ShowMainWindow(from)
 	if from then from:Hide() end
@@ -2137,8 +2141,7 @@ end
 ---@param button string
 function AccountantClassic_OnMouseUp(self, button)
 	self:StopMovingOrSizing();
-	local a, b, c, d, e = self:GetPoint()
-	profile.AcFramePoint = { a, b, c, d, e }
+	addon:SaveWindowPosition(self)
 	if private.ZoneBreakdown and private.ZoneBreakdown.UpdatePosition then
 		private.ZoneBreakdown:UpdatePosition()
 	end
