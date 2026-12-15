@@ -4,15 +4,20 @@
 -- (Core/History.lua) and shares the window position with the other two
 -- (profile.AcFramePoint).
 --
--- Overview page: income and expense per day as bars and the closing
--- balance as a curve over the last DAYS days, for all characters or one.
--- Transfers (the Warband bank) are not counted as income or expense.
+-- The header (totals of the period, character dropdown, balance) is shared
+-- by the pages, which are chosen with the tabs below it:
+-- - Overview: income and expense per day as bars and the closing balance
+--   as a curve over the last DAYS days
+-- - Categories: income and expense of each category, ranked
+-- - Zones, Hours: to come
+-- Transfers (the Warband bank) are never counted as income or expense.
 -----------------------------------------------------------------------
 
 local _G = getfenv(0)
 ---@class ACNamespace
 local private = select(2, ...)
 
+local pairs, ipairs, next, tostring = _G.pairs, _G.ipairs, _G.next, _G.tostring
 local format = string.format
 local floor, max, log10 = math.floor, math.max, math.log10
 local tsort = table.sort
@@ -30,19 +35,26 @@ local ICON = "Interface\\Icons\\INV_Misc_Note_01"
 local DAYS = 30
 local ALL = "All"
 
--- Chart layout, relative to the top left of the window.
+-- Layout, relative to the top left of the window.
+local CONTENT_LEFT, CONTENT_RIGHT = 24, 616
+local TABS_TOP = -90
 local PLOT_LEFT, PLOT_WIDTH = 72, 534
-local FLOW_TOP, FLOW_HEIGHT = -112, 146
-local BALANCE_TOP, BALANCE_HEIGHT = -292, 146
+local FLOW_TOP, FLOW_HEIGHT = -140, 114
+local BALANCE_TOP, BALANCE_HEIGHT = -288, 146
 local GRID_STEPS = 4
 local SLOT = PLOT_WIDTH / DAYS
+local RANK_TOP, RANK_ROW_HEIGHT, RANK_ROWS = -142, 24, 12
+local RANK_COLUMN_WIDTH = 284
 
 local COLOR_INCOME = { 0.25, 0.80, 0.30 }
 local COLOR_EXPENSE = { 0.90, 0.28, 0.22 }
 local COLOR_BALANCE = { 1.00, 0.82, 0.00 }
 
+local PAGE_OVERVIEW, PAGE_CATEGORIES, PAGE_ZONES, PAGE_HOURS = 1, 2, 3, 4
+
 ---@type string charKey, or ALL
 local selectedScope = ALL
+local selectedPage = PAGE_OVERVIEW
 
 ---@return ACAddon?
 local function getAddon()
@@ -99,6 +111,15 @@ local function longDate(day)
 	return format("%d/%02d/%02d", floor(day / 10000), floor(day / 100) % 100, day % 100)
 end
 
+---Display name of a history category, as in the main window.
+---@param category string
+---@return string
+local function categoryName(category)
+	if category == "WARBAND" then return L["Warband bank"] end
+	local data = private.constants.onlineData[category]
+	return data and data.Title or category
+end
+
 -----------------------------------------------------------------------
 -- Window
 -----------------------------------------------------------------------
@@ -126,6 +147,8 @@ right:SetTexture("Interface\\AddOns\\Accountant_Classic\\Images\\AccountantClass
 right:SetSize(128, 512)
 right:SetPoint("TOPLEFT", frame, "TOPLEFT", 512, 0)
 
+---Font string anchored to the top left of its parent.
+---@param parent Frame
 ---@param name string?
 ---@param font string
 ---@param point FramePoint
@@ -133,53 +156,27 @@ right:SetPoint("TOPLEFT", frame, "TOPLEFT", 512, 0)
 ---@param y number
 ---@param justify JustifyHorizontal?
 ---@return FontString
-local function text(name, font, point, x, y, justify)
-	local object = frame:CreateFontString(name and (FRAME_NAME..name), "OVERLAY", font)
-	object:SetPoint(point, frame, "TOPLEFT", x, y)
+local function text(parent, name, font, point, x, y, justify)
+	local object = parent:CreateFontString(name and (FRAME_NAME..name), "OVERLAY", font)
+	object:SetPoint(point, parent, "TOPLEFT", x, y)
 	if justify then object:SetJustifyH(justify) end
 	return object
 end
 
-frame.TitleText = text("TitleText", "GameFontHighlight", "TOP", 320, -21)
+frame.TitleText = text(frame, "TitleText", "GameFontHighlight", "TOP", 320, -21)
 frame.TitleText:SetSize(620, 14)
 frame.TitleText:SetText(format("%s - %s", L["Accountant Classic"], L["Analysis"]))
 
 -- Totals of the period, laid out like the main window.
-text(nil, "GameFontHighlightSmall", "TOPLEFT", 75, -40):SetText(L["Total Incomings"])
-text(nil, "GameFontHighlightSmall", "TOPLEFT", 75, -56):SetText(L["Total Outgoings"])
-text(nil, "GameFontHighlightSmall", "TOPLEFT", 75, -72):SetText(L["Net Profit / Loss"])
-frame.IncomeValue = text("IncomeValue", "NumberFontNormal", "TOPRIGHT", 330, -40)
-frame.ExpenseValue = text("ExpenseValue", "NumberFontNormal", "TOPRIGHT", 330, -56)
-frame.NetValue = text("NetValue", "NumberFontNormal", "TOPRIGHT", 330, -72)
-frame.BalanceValue = text("BalanceValue", "GameFontHighlightSmall", "TOPRIGHT", 616, -72, "RIGHT")
+text(frame, nil, "GameFontHighlightSmall", "TOPLEFT", 75, -40):SetText(L["Total Incomings"])
+text(frame, nil, "GameFontHighlightSmall", "TOPLEFT", 75, -56):SetText(L["Total Outgoings"])
+text(frame, nil, "GameFontHighlightSmall", "TOPLEFT", 75, -72):SetText(L["Net Profit / Loss"])
+frame.IncomeValue = text(frame, "IncomeValue", "NumberFontNormal", "TOPRIGHT", 330, -40)
+frame.ExpenseValue = text(frame, "ExpenseValue", "NumberFontNormal", "TOPRIGHT", 330, -56)
+frame.NetValue = text(frame, "NetValue", "NumberFontNormal", "TOPRIGHT", 330, -72)
+frame.BalanceValue = text(frame, "BalanceValue", "GameFontHighlightSmall", "TOPRIGHT", CONTENT_RIGHT, -72, "RIGHT")
 
-frame.FlowTitle = text("FlowTitle", "GameFontNormal", "TOPLEFT", 24, FLOW_TOP + 24)
-frame.FlowTitle:SetText(format(L["Daily income and expense (last %d days)"], DAYS))
-frame.BalanceTitle = text("BalanceTitle", "GameFontNormal", "TOPLEFT", 24, BALANCE_TOP + 24)
-frame.BalanceTitle:SetText(format(L["Balance (last %d days)"], DAYS))
-
----Colour square and caption, placed right to left.
----@param color number[]
----@param caption string
----@param anchor Region? Entry to the right of this one; nil for the first entry
----@return Texture swatch
-local function legend(color, caption, anchor)
-	local label = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-	label:SetText(caption)
-	if anchor then
-		label:SetPoint("RIGHT", anchor, "LEFT", -10, 0)
-	else
-		label:SetPoint("TOPRIGHT", frame, "TOPLEFT", PLOT_LEFT + PLOT_WIDTH, FLOW_TOP + 22)
-	end
-	local swatch = frame:CreateTexture(nil, "OVERLAY")
-	swatch:SetSize(10, 10)
-	swatch:SetColorTexture(color[1], color[2], color[3])
-	swatch:SetPoint("RIGHT", label, "LEFT", -4, 0)
-	return swatch
-end
-legend(COLOR_INCOME, L["Incomings"], legend(COLOR_EXPENSE, L["Outgoings"]))
-
-frame.EmptyText = text("EmptyText", "GameFontDisable", "CENTER", 320, -280)
+frame.EmptyText = text(frame, "EmptyText", "GameFontDisable", "CENTER", 320, -280)
 frame.EmptyText:SetText(L["No history recorded yet."])
 frame.EmptyText:Hide()
 
@@ -212,17 +209,124 @@ actionButton(FRAME_NAME.."GoldButton", _G.ACCLOC_GOLD or L["Gold"], "TOPRIGHT", 
 end)
 
 -----------------------------------------------------------------------
--- Charts
+-- Pages and tabs
 -----------------------------------------------------------------------
+local refresh
+
+---@param name string
+---@return Frame
+local function createPage(name)
+	local page = CreateFrame("Frame", FRAME_NAME..name, frame)
+	page:SetAllPoints(frame)
+	page:Hide()
+	return page
+end
+
+---@type Frame[]
+local pages = {
+	[PAGE_OVERVIEW] = createPage("OverviewPage"),
+	[PAGE_CATEGORIES] = createPage("CategoriesPage"),
+	[PAGE_ZONES] = createPage("ZonesPage"),
+	[PAGE_HOURS] = createPage("HoursPage"),
+}
+frame.Pages = pages
+
+---@type ACAnalysisTab[]
+local tabs = {}
+frame.Tabs = tabs
+
+local function updateTabs()
+	for index, tab in ipairs(tabs) do
+		local selected = index == selectedPage
+		tab.selected:SetShown(selected)
+		tab.underline:SetShown(selected)
+		tab:SetNormalFontObject(selected and "GameFontHighlightSmall" or "GameFontNormalSmall")
+		pages[index]:SetShown(selected)
+	end
+end
+
+---@param index integer
+local function selectPage(index)
+	selectedPage = index
+	updateTabs()
+	if _G.PlaySound then _G.PlaySound(841) end -- same click sound as the main window tabs
+	refresh()
+end
+
+for index, caption in ipairs({ L["Overview"], L["Categories"], L["By zone"], L["By hour"] }) do
+	local tab = CreateFrame("Button", FRAME_NAME.."Tab"..index, frame) --[[@as ACAnalysisTab]]
+	tab:SetSize(92, 20)
+	tab:SetPoint("TOPLEFT", frame, "TOPLEFT", CONTENT_LEFT + (index - 1) * 96, TABS_TOP)
+	local bg = tab:CreateTexture(nil, "BACKGROUND")
+	bg:SetAllPoints()
+	bg:SetColorTexture(0, 0, 0, 0.45)
+	tab.selected = tab:CreateTexture(nil, "BORDER")
+	tab.selected:SetAllPoints()
+	tab.selected:SetColorTexture(1, 0.82, 0, 0.18)
+	tab.underline = tab:CreateTexture(nil, "ARTWORK")
+	tab.underline:SetHeight(2)
+	tab.underline:SetPoint("BOTTOMLEFT")
+	tab.underline:SetPoint("BOTTOMRIGHT")
+	tab.underline:SetColorTexture(1, 0.82, 0, 0.9)
+	local highlight = tab:CreateTexture(nil, "HIGHLIGHT")
+	highlight:SetAllPoints()
+	highlight:SetColorTexture(1, 1, 1, 0.08)
+	tab:SetNormalFontObject("GameFontNormalSmall")
+	tab:SetText(caption)
+	tab.index = index
+	tab:SetScript("OnClick", function(self) selectPage(self.index) end)
+	tabs[index] = tab
+end
+-- Bottom edge of the tab row.
+local tabLine = frame:CreateTexture(nil, "ARTWORK")
+tabLine:SetHeight(1)
+tabLine:SetPoint("TOPLEFT", frame, "TOPLEFT", CONTENT_LEFT, TABS_TOP - 20)
+tabLine:SetPoint("TOPRIGHT", frame, "TOPLEFT", CONTENT_RIGHT, TABS_TOP - 20)
+tabLine:SetColorTexture(1, 0.82, 0, 0.35)
+
+---Colour square and caption, placed right to left.
+---@param parent Frame
+---@param color number[]
+---@param caption string
+---@param x number Right edge of the first entry
+---@param y number
+---@param anchor Region? Entry to the right of this one; nil for the first entry
+---@return Texture swatch
+local function legend(parent, color, caption, x, y, anchor)
+	local label = parent:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+	label:SetText(caption)
+	if anchor then
+		label:SetPoint("RIGHT", anchor, "LEFT", -10, 0)
+	else
+		label:SetPoint("TOPRIGHT", parent, "TOPLEFT", x, y)
+	end
+	local swatch = parent:CreateTexture(nil, "OVERLAY")
+	swatch:SetSize(10, 10)
+	swatch:SetColorTexture(color[1], color[2], color[3])
+	swatch:SetPoint("RIGHT", label, "LEFT", -4, 0)
+	return swatch
+end
+
+-----------------------------------------------------------------------
+-- Overview page
+-----------------------------------------------------------------------
+local overview = pages[PAGE_OVERVIEW]
+text(overview, "FlowTitle", "GameFontNormal", "TOPLEFT", CONTENT_LEFT, FLOW_TOP + 20)
+	:SetText(format(L["Daily income and expense (last %d days)"], DAYS))
+text(overview, "BalanceTitle", "GameFontNormal", "TOPLEFT", CONTENT_LEFT, BALANCE_TOP + 20)
+	:SetText(format(L["Balance (last %d days)"], DAYS))
+legend(overview, COLOR_INCOME, L["Incomings"], 0, 0,
+	legend(overview, COLOR_EXPENSE, L["Outgoings"], PLOT_LEFT + PLOT_WIDTH, FLOW_TOP + 18))
+
 ---Plot area with horizontal grid lines and axis labels.
 ---@param name string
 ---@param top number
 ---@param height number
 ---@return ACAnalysisPlot
 local function createPlot(name, top, height)
-	local plot = CreateFrame("Frame", FRAME_NAME..name, frame) --[[@as ACAnalysisPlot]]
+	local plot = CreateFrame("Frame", FRAME_NAME..name, overview) --[[@as ACAnalysisPlot]]
 	plot:SetSize(PLOT_WIDTH, height)
-	plot:SetPoint("TOPLEFT", frame, "TOPLEFT", PLOT_LEFT, top)
+	plot:SetPoint("TOPLEFT", overview, "TOPLEFT", PLOT_LEFT, top)
 	local bg = plot:CreateTexture(nil, "BACKGROUND")
 	bg:SetAllPoints()
 	bg:SetColorTexture(0, 0, 0, 0.25)
@@ -280,7 +384,7 @@ for i = 1, DAYS do
 	slot.dateText:SetPoint("TOP", balancePlot, "BOTTOMLEFT", x + SLOT / 2, -4)
 
 	-- Hover column across both charts.
-	local hit = CreateFrame("Frame", nil, frame) --[[@as ACAnalysisHit]]
+	local hit = CreateFrame("Frame", nil, overview) --[[@as ACAnalysisHit]]
 	hit:SetPoint("TOPLEFT", flowPlot, "TOPLEFT", x, 0)
 	hit:SetPoint("BOTTOMRIGHT", balancePlot, "BOTTOMLEFT", x + SLOT, 0)
 	hit:SetFrameLevel(balancePlot:GetFrameLevel() + 2)
@@ -319,11 +423,229 @@ for i = 1, DAYS do
 	slots[i] = slot
 end
 
+---@param bar Texture
+---@param value integer
+---@param top number
+local function setBar(bar, value, top)
+	if value > 0 then
+		bar:SetHeight(max(1, value / top * FLOW_HEIGHT))
+		bar:Show()
+	else
+		bar:Hide()
+	end
+end
+
+---@param flows ACHistoryDailyPoint[]
+---@param balances ACHistoryBalanceSeries
+local function drawOverview(flows, balances)
+	local flowMax, balanceMax = 0, 0
+	for i = 1, DAYS do
+		local p, b = flows[i], balances.total[i]
+		flowMax = max(flowMax, p.income, p.expense)
+		if b.bal then balanceMax = max(balanceMax, b.bal) end
+	end
+	local flowTop, balanceTop = axisMax(flowMax), axisMax(balanceMax)
+	setAxis(flowPlot, flowTop)
+	setAxis(balancePlot, balanceTop)
+
+	local prevX, prevY
+	for i = 1, DAYS do
+		local slot, p, b = slots[i], flows[i], balances.total[i]
+		slot.data = {
+			day = p.day, income = p.income, expense = p.expense, net = p.net,
+			noData = p.noData, balance = b.bal, carried = b.carried,
+		}
+		setBar(slot.income, p.noData and 0 or p.income, flowTop)
+		setBar(slot.expense, p.noData and 0 or p.expense, flowTop)
+
+		local x = (i - 0.5) * SLOT
+		local y = b.bal and (b.bal / balanceTop * BALANCE_HEIGHT) or nil
+		if y then
+			slot.dot:ClearAllPoints()
+			slot.dot:SetPoint("CENTER", balancePlot, "BOTTOMLEFT", x, y)
+			-- Without lines, every day gets a dot; with lines, only the recorded days.
+			slot.dot:SetShown(not canDrawLines or not b.carried)
+		else
+			slot.dot:Hide()
+		end
+		if slot.line then
+			if y and prevY then
+				slot.line:SetStartPoint("BOTTOMLEFT", balancePlot, prevX, prevY)
+				slot.line:SetEndPoint("BOTTOMLEFT", balancePlot, x, y)
+				slot.line:Show()
+			else
+				slot.line:Hide()
+			end
+		end
+		prevX, prevY = x, y
+
+		-- Every 5th day, counted back from today so that today is labelled.
+		slot.dateText:SetText((DAYS - i) % 5 == 0 and shortDate(p.day) or "")
+	end
+end
+
+-----------------------------------------------------------------------
+-- Categories page
+-----------------------------------------------------------------------
+local categoriesPage = pages[PAGE_CATEGORIES]
+-- Row: rank (20) | name | bar | value, within RANK_COLUMN_WIDTH. The value is
+-- right-aligned and sized to its text, which leaves it about 110 pixels.
+local NAME_WIDTH, BAR_MAX = 72, 70
+
+---@param data ACAnalysisRankData
+---@param owner Frame
+local function showRankTooltip(data, owner)
+	GameTooltip:SetOwner(owner, "ANCHOR_RIGHT")
+	GameTooltip:SetText(data.name)
+	GameTooltip:AddDoubleLine(data.income and L["Incomings"] or L["Outgoings"], money(data.amount), 1, 1, 1, 1, 1, 1)
+	GameTooltip:AddDoubleLine(L["Share"], format("%.1f%%", data.share * 100), 1, 1, 1, 1, 1, 1)
+	if data.count > 0 then
+		GameTooltip:AddDoubleLine(L["Records"], tostring(data.count), 1, 1, 1, 1, 1, 1)
+		GameTooltip:AddDoubleLine(L["Average"], money(floor(data.amount / data.count + 0.5)), 1, 1, 1, 1, 1, 1)
+	end
+	if data.largest and data.largest > 0 then
+		GameTooltip:AddDoubleLine(L["Largest"], money(data.largest), 1, 1, 1, 1, 1, 1)
+	end
+	if data.merged then
+		GameTooltip:AddLine(data.merged, 0.6, 0.6, 0.6, true)
+	end
+	GameTooltip:Show()
+end
+
+---One ranked list (income or expense).
+---@param name string
+---@param x number Left edge
+---@param caption string
+---@param color number[]
+---@return ACAnalysisRankColumn
+local function createRankColumn(name, x, caption, color)
+	local column = { rows = {} } --[[@as ACAnalysisRankColumn]]
+	text(categoriesPage, name.."Title", "GameFontNormal", "TOPLEFT", x, RANK_TOP + 22):SetText(caption)
+	column.total = text(categoriesPage, name.."Total", "GameFontHighlightSmall", "TOPRIGHT", x + RANK_COLUMN_WIDTH, RANK_TOP + 20, "RIGHT")
+	column.empty = text(categoriesPage, name.."Empty", "GameFontDisable", "TOPLEFT", x + 4, RANK_TOP - 6)
+	column.empty:SetText(L["No records in this period."])
+	for i = 1, RANK_ROWS do
+		local row = CreateFrame("Frame", nil, categoriesPage) --[[@as ACAnalysisRankRow]]
+		row:SetSize(RANK_COLUMN_WIDTH, RANK_ROW_HEIGHT - 2)
+		row:SetPoint("TOPLEFT", categoriesPage, "TOPLEFT", x, RANK_TOP - (i - 1) * RANK_ROW_HEIGHT)
+		row:EnableMouse(true)
+		local bg = row:CreateTexture(nil, "BACKGROUND")
+		bg:SetAllPoints()
+		bg:SetColorTexture(1, 1, 1, i % 2 == 0 and 0.03 or 0.06)
+		local highlight = row:CreateTexture(nil, "BORDER")
+		highlight:SetAllPoints()
+		highlight:SetColorTexture(1, 1, 1, 0.10)
+		highlight:Hide()
+		row.rank = row:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+		row.rank:SetPoint("LEFT", row, "LEFT", 4, 0)
+		row.rank:SetText(tostring(i))
+		row.name = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+		row.name:SetPoint("LEFT", row, "LEFT", 20, 0)
+		row.name:SetSize(NAME_WIDTH, RANK_ROW_HEIGHT - 2)
+		row.name:SetJustifyH("LEFT")
+		if row.name.SetWordWrap then row.name:SetWordWrap(false) end
+		row.bar = row:CreateTexture(nil, "ARTWORK")
+		row.bar:SetHeight(10)
+		row.bar:SetPoint("LEFT", row, "LEFT", 20 + NAME_WIDTH + 4, 0)
+		row.bar:SetColorTexture(color[1], color[2], color[3], 0.85)
+		row.value = row:CreateFontString(nil, "OVERLAY", "NumberFontNormalSmall")
+		row.value:SetPoint("RIGHT", row, "RIGHT", -4, 0)
+		row.value:SetJustifyH("RIGHT")
+		row:SetScript("OnEnter", function(self)
+			highlight:Show()
+			if self.data then showRankTooltip(self.data, self) end
+		end)
+		row:SetScript("OnLeave", function()
+			highlight:Hide()
+			GameTooltip:Hide()
+		end)
+		column.rows[i] = row
+	end
+	return column
+end
+
+local incomeColumn = createRankColumn("IncomeRank", CONTENT_LEFT, L["Income by category"], COLOR_INCOME)
+local expenseColumn = createRankColumn("ExpenseRank", CONTENT_RIGHT - RANK_COLUMN_WIDTH, L["Expense by category"], COLOR_EXPENSE)
+local transferText = text(categoriesPage, "TransferText", "GameFontDisableSmall", "TOPLEFT", CONTENT_LEFT, RANK_TOP - RANK_ROWS * RANK_ROW_HEIGHT - 6)
+transferText:SetWidth(CONTENT_RIGHT - CONTENT_LEFT)
+transferText:SetJustifyH("LEFT")
+
+---@param column ACAnalysisRankColumn
+---@param totals table<string, ACHistoryBucket>
+---@param income boolean
+---@param sum integer Total income or expense of the period
+local function drawRankColumn(column, totals, income, sum)
+	---@type ACAnalysisRankData[]
+	local list = {}
+	for category, b in pairs(totals) do
+		local amount = income and b.i or b.o
+		if not History.TRANSFER_CATEGORIES[category] and amount > 0 then
+			list[#list + 1] = {
+				name = categoryName(category), amount = amount, income = income,
+				count = income and b.ni or b.no, largest = income and b.mi or b.mo, share = 0,
+			}
+		end
+	end
+	tsort(list, function(a, b)
+		if a.amount ~= b.amount then return a.amount > b.amount end
+		return a.name < b.name
+	end)
+	-- More categories than rows: the smallest ones share the last row.
+	if #list > RANK_ROWS then
+		local rest = { name = L["Other categories"], amount = 0, income = income, count = 0, share = 0 }
+		local names = {}
+		for i = RANK_ROWS, #list do
+			rest.amount = rest.amount + list[i].amount
+			rest.count = rest.count + list[i].count
+			names[#names + 1] = list[i].name
+			list[i] = nil
+		end
+		rest.merged = table.concat(names, ", ")
+		list[RANK_ROWS] = rest
+	end
+
+	local top = list[1] and list[1].amount or 0
+	for i, row in ipairs(column.rows) do
+		local data = list[i]
+		row.data = data
+		if data then
+			data.share = sum > 0 and data.amount / sum or 0
+			row.name:SetText(data.name)
+			row.value:SetText(money(data.amount))
+			row.bar:SetWidth(max(1, data.amount / top * BAR_MAX))
+			row:Show()
+		else
+			row:Hide()
+		end
+	end
+	column.empty:SetShown(#list == 0)
+	column.total:SetText(sum > 0 and money(sum) or "")
+end
+
+---@param totals table<string, ACHistoryBucket>
+---@param summary ACHistorySummary
+local function drawCategories(totals, summary)
+	drawRankColumn(incomeColumn, totals, true, summary.income)
+	drawRankColumn(expenseColumn, totals, false, summary.expense)
+	if summary.transferIn > 0 or summary.transferOut > 0 then
+		-- WARBAND in = taken from the Warband bank, out = put into it.
+		transferText:SetText(format(L["Warband bank transfers, not counted above: deposited %s, withdrawn %s"],
+			money(summary.transferOut), money(summary.transferIn)))
+	else
+		transferText:SetText("")
+	end
+end
+
+-----------------------------------------------------------------------
+-- Zones and Hours pages (to come)
+-----------------------------------------------------------------------
+for _, index in ipairs({ PAGE_ZONES, PAGE_HOURS }) do
+	text(pages[index], nil, "GameFontDisable", "CENTER", 320, -280):SetText(L["This page is under construction."])
+end
+
 -----------------------------------------------------------------------
 -- Scope dropdown
 -----------------------------------------------------------------------
-local refresh
-
 ---@return ACHistoryScope?
 local function currentScope()
 	if selectedScope == ALL then return nil end
@@ -394,26 +716,11 @@ end
 -----------------------------------------------------------------------
 -- Drawing
 -----------------------------------------------------------------------
----@param slot ACAnalysisDay
----@param bar Texture
----@param value integer
----@param top number
-local function setBar(slot, bar, value, top)
-	if value > 0 then
-		bar:SetHeight(max(1, value / top * FLOW_HEIGHT))
-		bar:Show()
-	else
-		bar:Hide()
-	end
-end
-
 refresh = function()
 	local db = History:GetDB()
 	local hasData = db and next(db.chars) ~= nil
 	frame.EmptyText:SetShown(not hasData)
-	flowPlot:SetShown(hasData)
-	balancePlot:SetShown(hasData)
-	for i = 1, DAYS do slots[i].hit:SetShown(hasData) end
+	for index, page in ipairs(pages) do page:SetShown(hasData and index == selectedPage) end
 	if not hasData then
 		frame.IncomeValue:SetText("")
 		frame.ExpenseValue:SetText("")
@@ -425,58 +732,17 @@ refresh = function()
 	local scope = currentScope()
 	local today = History.DayKey()
 	local fromDay = History.AddDays(today, 1 - DAYS)
-	local flows = History:GetDailySeries(scope, fromDay, today)
+	local totals, summary = History:GetTotals(scope, fromDay, today)
 	local balances = History:GetBalanceSeries(scope, fromDay, today)
-
-	local income, expense, flowMax, balanceMax = 0, 0, 0, 0
-	for i = 1, DAYS do
-		local p, b = flows[i], balances.total[i]
-		income, expense = income + p.income, expense + p.expense
-		flowMax = max(flowMax, p.income, p.expense)
-		if b.bal then balanceMax = max(balanceMax, b.bal) end
-	end
-	frame.IncomeValue:SetText(money(income))
-	frame.ExpenseValue:SetText(money(expense))
-	frame.NetValue:SetText(money(income - expense))
+	frame.IncomeValue:SetText(money(summary.income))
+	frame.ExpenseValue:SetText(money(summary.expense))
+	frame.NetValue:SetText(money(summary.net))
 	frame.BalanceValue:SetText(format(L["Balance: %s (%d days ago: %s)"], money(balances.closing), DAYS, money(balances.opening)))
 
-	local flowTop, balanceTop = axisMax(flowMax), axisMax(balanceMax)
-	setAxis(flowPlot, flowTop)
-	setAxis(balancePlot, balanceTop)
-
-	local prevX, prevY
-	for i = 1, DAYS do
-		local slot, p, b = slots[i], flows[i], balances.total[i]
-		slot.data = {
-			day = p.day, income = p.income, expense = p.expense, net = p.net,
-			noData = p.noData, balance = b.bal, carried = b.carried,
-		}
-		setBar(slot, slot.income, p.noData and 0 or p.income, flowTop)
-		setBar(slot, slot.expense, p.noData and 0 or p.expense, flowTop)
-
-		local x = (i - 0.5) * SLOT
-		local y = b.bal and (b.bal / balanceTop * BALANCE_HEIGHT) or nil
-		if y then
-			slot.dot:ClearAllPoints()
-			slot.dot:SetPoint("CENTER", balancePlot, "BOTTOMLEFT", x, y)
-			-- Without lines, every day gets a dot; with lines, only the recorded days.
-			slot.dot:SetShown(not canDrawLines or not b.carried)
-		else
-			slot.dot:Hide()
-		end
-		if slot.line then
-			if y and prevY then
-				slot.line:SetStartPoint("BOTTOMLEFT", balancePlot, prevX, prevY)
-				slot.line:SetEndPoint("BOTTOMLEFT", balancePlot, x, y)
-				slot.line:Show()
-			else
-				slot.line:Hide()
-			end
-		end
-		prevX, prevY = x, y
-
-		-- Every 5th day, counted back from today so that today is labelled.
-		slot.dateText:SetText((DAYS - i) % 5 == 0 and shortDate(p.day) or "")
+	if selectedPage == PAGE_OVERVIEW then
+		drawOverview(History:GetDailySeries(scope, fromDay, today), balances)
+	elseif selectedPage == PAGE_CATEGORIES then
+		drawCategories(totals, summary)
 	end
 end
 
@@ -496,6 +762,7 @@ frame:SetScript("OnShow", function(self)
 	if addon then addon:ApplyWindowPosition(self) end
 	_G.SetPortraitTexture(self.Portrait, "player")
 	setupScopeDropDown()
+	updateTabs()
 	refresh()
 end)
 frame:SetScript("OnMouseDown", function(self, button)

@@ -491,9 +491,38 @@ AccountantClassicTabButtonMixin = {}
 ---@field ExpenseValue FontString
 ---@field NetValue FontString
 ---@field BalanceValue FontString
----@field FlowTitle FontString
----@field BalanceTitle FontString
 ---@field EmptyText FontString
+---@field Pages Frame[] Overview, Categories, Zones, Hours
+---@field Tabs ACAnalysisTab[] Parallel to Pages
+
+---Page tab of the analysis window.
+---@class ACAnalysisTab : Button
+---@field index integer Page index
+---@field selected Texture Background of the selected tab
+---@field underline Texture
+
+---One category of a ranked list on the Categories page.
+---@class ACAnalysisRankData
+---@field name string Display name
+---@field amount integer Copper
+---@field income boolean Income list; false for the expense list
+---@field count integer Number of records
+---@field largest integer? Largest single record
+---@field share number 0-1 of the period total
+---@field merged string? Names of the categories merged into this row
+
+---@class ACAnalysisRankRow : Frame
+---@field rank FontString
+---@field name FontString
+---@field bar Texture
+---@field value FontString
+---@field data ACAnalysisRankData?
+
+---Ranked list (income or expense) on the Categories page.
+---@class ACAnalysisRankColumn
+---@field rows ACAnalysisRankRow[]
+---@field total FontString
+---@field empty FontString
 
 ---Chart area of the analysis window.
 ---@class ACAnalysisPlot : Frame
