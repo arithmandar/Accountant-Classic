@@ -42,15 +42,15 @@ local DAYS = 30
 local ALL = "All"
 
 -- Layout, relative to the top left of the window.
-local CONTENT_LEFT, CONTENT_RIGHT = 24, 616
+local CONTENT_LEFT, CONTENT_RIGHT = 24, 744
 local TABS_TOP = -90
-local PLOT_LEFT, PLOT_WIDTH = 72, 534
+local PLOT_LEFT, PLOT_WIDTH = 72, 662
 local FLOW_TOP, FLOW_HEIGHT = -140, 114
 local BALANCE_TOP, BALANCE_HEIGHT = -288, 146
 local GRID_STEPS = 4
 local SLOT = PLOT_WIDTH / DAYS
 local RANK_TOP, RANK_ROW_HEIGHT, RANK_ROWS = -142, 24, 12
-local RANK_COLUMN_WIDTH = 284
+local RANK_COLUMN_WIDTH = 348
 
 local COLOR_INCOME = { 0.25, 0.80, 0.30 }
 local COLOR_EXPENSE = { 0.90, 0.28, 0.22 }
@@ -161,7 +161,7 @@ end
 -- Window
 -----------------------------------------------------------------------
 local frame = CreateFrame("Frame", FRAME_NAME, UIParent) --[[@as ACAnalysisFrame]]
-frame:SetSize(640, 512)
+frame:SetSize(768, 512)
 frame:SetPoint("TOPLEFT", UIParent, "TOPLEFT", 0, -104)
 frame:SetToplevel(true)
 frame:EnableMouse(true)
@@ -181,7 +181,7 @@ left:SetSize(512, 512)
 left:SetPoint("TOPLEFT")
 local right = frame:CreateTexture(nil, "ARTWORK")
 right:SetTexture("Interface\\AddOns\\Accountant_Classic\\Images\\AccountantClassicFrame-Right")
-right:SetSize(128, 512)
+right:SetSize(256, 512)
 right:SetPoint("TOPLEFT", frame, "TOPLEFT", 512, 0)
 
 ---Font string anchored to the top left of its parent.
@@ -200,8 +200,8 @@ local function text(parent, name, font, point, x, y, justify)
 	return object
 end
 
-frame.TitleText = text(frame, "TitleText", "GameFontHighlight", "TOP", 320, -21)
-frame.TitleText:SetSize(620, 14)
+frame.TitleText = text(frame, "TitleText", "GameFontHighlight", "TOP", 384, -21)
+frame.TitleText:SetSize(748, 14)
 frame.TitleText:SetText(format("%s - %s", L["Accountant Classic"], L["Analysis"]))
 
 -- Totals of the period, laid out like the main window.
@@ -213,7 +213,7 @@ frame.ExpenseValue = text(frame, "ExpenseValue", "NumberFontNormal", "TOPRIGHT",
 frame.NetValue = text(frame, "NetValue", "NumberFontNormal", "TOPRIGHT", 330, -72)
 frame.BalanceValue = text(frame, "BalanceValue", "GameFontHighlightSmall", "TOPRIGHT", CONTENT_RIGHT, -72, "RIGHT")
 
-frame.EmptyText = text(frame, "EmptyText", "GameFontDisable", "CENTER", 320, -280)
+frame.EmptyText = text(frame, "EmptyText", "GameFontDisable", "CENTER", 384, -280)
 frame.EmptyText:SetText(L["No history recorded yet."])
 frame.EmptyText:Hide()
 
@@ -550,7 +550,7 @@ end
 local categoriesPage = pages[PAGE_CATEGORIES]
 -- Row: rank (20) | name | bar | value, within RANK_COLUMN_WIDTH. The value is
 -- right-aligned and sized to its text, which leaves it about 110 pixels.
-local NAME_WIDTH, BAR_MAX = 72, 70
+local NAME_WIDTH, BAR_MAX = 110, 96
 
 ---@param data ACAnalysisRankData
 ---@param owner Frame
@@ -723,7 +723,7 @@ end
 -----------------------------------------------------------------------
 local zonesPage = pages[PAGE_ZONES]
 -- Zone names are longer than category names, so the bars are shorter.
-local ZONE_NAME_WIDTH, ZONE_BAR_MAX = 110, 34
+local ZONE_NAME_WIDTH, ZONE_BAR_MAX = 150, 56
 local TOOLTIP_CATEGORIES, TOOLTIP_SUBZONES = 3, 5
 
 local incomeZones = createRankColumn(zonesPage, "IncomeZone", CONTENT_LEFT, L["Income by zone"], COLOR_INCOME, ZONE_NAME_WIDTH, ZONE_BAR_MAX)

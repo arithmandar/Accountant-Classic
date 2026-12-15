@@ -542,13 +542,13 @@ local function createACFrames()
 			end
 		end
 
-		f.HeaderSource = makeHeaderButton(parentName.."HeaderSource", 20, 288)
+		f.HeaderSource = makeHeaderButton(parentName.."HeaderSource", 20, 416)
 		f.HeaderSource:SetScript("OnClick", function() toggleSort("name") end)
 
-		f.HeaderIn = makeHeaderButton(parentName.."HeaderIn", 309, 159)
+		f.HeaderIn = makeHeaderButton(parentName.."HeaderIn", 437, 159)
 		f.HeaderIn:SetScript("OnClick", function() toggleSort("money") end)
 
-		f.HeaderOut = makeHeaderButton(parentName.."HeaderOut", 469, 160)
+		f.HeaderOut = makeHeaderButton(parentName.."HeaderOut", 597, 160)
 		f.HeaderOut:SetScript("OnClick", function() toggleSort("date") end)
 	end
 	

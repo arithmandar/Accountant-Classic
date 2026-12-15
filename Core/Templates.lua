@@ -84,10 +84,10 @@ end
 ---@return ACRow
 function AccountantClassic_InitializeRow(row)
 	---@cast row ACRow
-	row:SetSize(600, 19)
-	row.Title 	= createRowColumn(row, "Title", 280, 3, "GameFontNormal", "LEFT")
-	row.In 		= createRowColumn(row, "In", 160, 273, "NumberFontNormal", "RIGHT")
-	row.Out 	= createRowColumn(row, "Out", 160, 434, "NumberFontNormal", "RIGHT")
+	row:SetSize(728, 19)
+	row.Title 	= createRowColumn(row, "Title", 408, 3, "GameFontNormal", "LEFT")
+	row.In 		= createRowColumn(row, "In", 160, 401, "NumberFontNormal", "RIGHT")
+	row.Out 	= createRowColumn(row, "Out", 160, 562, "NumberFontNormal", "RIGHT")
 	return row
 end
 
@@ -126,7 +126,7 @@ end
 
 -- Row dividers: 1 px lines in the colour of the lines that used to be part of the window
 -- background, so that each window can draw lines that match its own rows.
-local ROW_DIVIDER_LEFT, ROW_DIVIDER_RIGHT = 20, 629 -- inside the inner border of the background
+local ROW_DIVIDER_LEFT, ROW_DIVIDER_RIGHT = 20, 757 -- inside the inner border of the background
 local ROW_DIVIDER_R, ROW_DIVIDER_G, ROW_DIVIDER_B = 0.27, 0.26, 0.27
 
 ---Draws horizontal row dividers on parent at top, top + step, ... (count lines).
