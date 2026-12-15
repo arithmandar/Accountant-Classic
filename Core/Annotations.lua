@@ -354,6 +354,33 @@ Accountant_ClassicZoneDB = {}
 ---@field afk integer
 ---@field noData boolean Before tracking began
 
+---Closing balance on one day of History:GetBalanceSeries.
+---@class ACHistoryBalancePoint
+---@field bal integer? Copper; nil before the first known balance
+---@field carried boolean No record that day, bal is the last known balance
+
+---@class ACHistoryBalanceTotal: ACHistoryBalancePoint
+---@field count integer Number of characters with a balance that day
+
+---@class ACHistoryBalanceChar
+---@field key string charKey
+---@field name string
+---@field server string
+---@field class string?
+---@field faction string?
+---@field deleted integer?
+---@field since integer?
+---@field points ACHistoryBalancePoint[] Parallel to ACHistoryBalanceSeries.days
+
+---Returned by History:GetBalanceSeries. All point arrays are parallel to days.
+---@class ACHistoryBalanceSeries
+---@field days integer[] YYYYMMDD, one per day of the range
+---@field chars ACHistoryBalanceChar[] Sorted by first tracked day
+---@field total ACHistoryBalanceTotal[] Sum of the characters, without the Warband bank
+---@field opening integer? Sum of the last balances before the range
+---@field closing integer? total on the last day
+---@field warband ACHistoryBalancePoint[]? Warband bank, account-wide scopes only
+
 ---History ledger saved variable.
 ---@type ACHistoryDB
 Accountant_ClassicHistory = {}
