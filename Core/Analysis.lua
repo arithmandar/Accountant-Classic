@@ -6,12 +6,14 @@
 --
 -- The header (totals of the period, character dropdown, balance) is shared
 -- by the pages, which are chosen with the tabs below it:
--- - Overview: income and expense per day as bars and the closing balance
---   as a curve over the last DAYS days
+-- - Overview: income and expense as bars and the closing balance as a
+--   curve, per day, week, month or year depending on the length of the period
 -- - Categories: income and expense of each category, ranked
 -- - Zones: income and expense of each zone, ranked, with the main
 --   categories and sub-zones of each zone in the tooltip
 -- - Hours: income, expense and online time by hour of the day
+-- The period buttons right of the tabs choose the days every page covers:
+-- the last 7, 30, 90 or 365 days, or everything since tracking began.
 -- Transfers (the Warband bank) are never counted as income or expense.
 -- Money found at login has no place and no hour, so it is only part of
 -- the header, the Overview and the Categories page.
@@ -38,8 +40,13 @@ local classic = private.Client.isAnyClassic
 
 local FRAME_NAME = "AccountantClassicAnalysisFrame"
 local ICON = "Interface\\Icons\\INV_Misc_Note_01"
-local DAYS = 30
 local ALL = "All"
+-- Days of the period buttons; ALL_TIME covers every recorded day.
+local ALL_TIME = 0
+local PERIODS = { 7, 30, 90, 365, ALL_TIME }
+-- The Overview groups days into weeks, months, then years so that it never
+-- shows more bars than these.
+local MAX_DAILY_SLOTS, MAX_WEEKLY_SLOTS, MAX_MONTHLY_SLOTS = 92, 60, 96
 
 -- Layout, relative to the top left of the window.
 local CONTENT_LEFT, CONTENT_RIGHT = 24, 744
@@ -48,7 +55,6 @@ local PLOT_LEFT, PLOT_WIDTH = 72, 662
 local FLOW_TOP, FLOW_HEIGHT = -140, 114
 local BALANCE_TOP, BALANCE_HEIGHT = -288, 146
 local GRID_STEPS = 4
-local SLOT = PLOT_WIDTH / DAYS
 local RANK_TOP, RANK_ROW_HEIGHT, RANK_ROWS = -142, 24, 12
 local RANK_COLUMN_WIDTH = 348
 
@@ -63,6 +69,8 @@ local PAGE_OVERVIEW, PAGE_CATEGORIES, PAGE_ZONES, PAGE_HOURS = 1, 2, 3, 4
 ---@type string charKey, or ALL
 local selectedScope = ALL
 local selectedPage = PAGE_OVERVIEW
+---@type integer Days of the period, or ALL_TIME
+local selectedDays = 30
 
 ---@return ACAddon?
 local function getAddon()
@@ -146,6 +154,15 @@ end
 ---@return string
 local function longDate(day)
 	return format("%d/%02d/%02d", floor(day / 10000), floor(day / 100) % 100, day % 100)
+end
+
+---Title for the selected period.
+---@param daysKey string? Locale key with %d for the days; nil when unused
+---@param allKey string Locale key for all time
+---@return string
+local function periodTitle(daysKey, allKey)
+	if selectedDays ~= ALL_TIME and daysKey then return format(L[daysKey], selectedDays) end
+	return L[allKey]
 end
 
 ---Display name of a history category, as in the main window.
@@ -272,13 +289,12 @@ frame.Pages = pages
 ---@type ACAnalysisTab[]
 local tabs = {}
 frame.Tabs = tabs
+local setTabSelected
 
 local function updateTabs()
 	for index, tab in ipairs(tabs) do
 		local selected = index == selectedPage
-		tab.selected:SetShown(selected)
-		tab.underline:SetShown(selected)
-		tab:SetNormalFontObject(selected and "GameFontHighlightSmall" or "GameFontNormalSmall")
+		setTabSelected(tab, selected)
 		pages[index]:SetShown(selected)
 	end
 end
@@ -291,10 +307,16 @@ local function selectPage(index)
 	refresh()
 end
 
-for index, caption in ipairs({ L["Overview"], L["Categories"], L["By zone"], L["By hour"] }) do
-	local tab = CreateFrame("Button", FRAME_NAME.."Tab"..index, frame) --[[@as ACAnalysisTab]]
-	tab:SetSize(92, 20)
-	tab:SetPoint("TOPLEFT", frame, "TOPLEFT", CONTENT_LEFT + (index - 1) * 96, TABS_TOP)
+---Flat button in the tab row, used for the page tabs and the period buttons.
+---@param name string
+---@param x number Left edge
+---@param width number
+---@param caption string
+---@return ACAnalysisTab
+local function createTabButton(name, x, width, caption)
+	local tab = CreateFrame("Button", FRAME_NAME..name, frame) --[[@as ACAnalysisTab]]
+	tab:SetSize(width, 20)
+	tab:SetPoint("TOPLEFT", frame, "TOPLEFT", x, TABS_TOP)
 	local bg = tab:CreateTexture(nil, "BACKGROUND")
 	bg:SetAllPoints()
 	bg:SetColorTexture(0, 0, 0, 0.45)
@@ -311,9 +333,50 @@ for index, caption in ipairs({ L["Overview"], L["Categories"], L["By zone"], L["
 	highlight:SetColorTexture(1, 1, 1, 0.08)
 	tab:SetNormalFontObject("GameFontNormalSmall")
 	tab:SetText(caption)
+	return tab
+end
+
+---@param tab ACAnalysisTab
+---@param selected boolean
+function setTabSelected(tab, selected)
+	tab.selected:SetShown(selected)
+	tab.underline:SetShown(selected)
+	tab:SetNormalFontObject(selected and "GameFontHighlightSmall" or "GameFontNormalSmall")
+end
+
+for index, caption in ipairs({ L["Overview"], L["Categories"], L["By zone"], L["By hour"] }) do
+	local tab = createTabButton("Tab"..index, CONTENT_LEFT + (index - 1) * 96, 92, caption)
 	tab.index = index
 	tab:SetScript("OnClick", function(self) selectPage(self.index) end)
 	tabs[index] = tab
+end
+
+-- Period buttons, right-aligned in the tab row.
+local PERIOD_BUTTON_WIDTH, PERIOD_BUTTON_GAP = 52, 4
+---@type ACAnalysisPeriodButton[]
+local periodButtons = {}
+frame.PeriodButtons = periodButtons
+
+local function updatePeriodButtons()
+	for _, button in ipairs(periodButtons) do
+		setTabSelected(button, button.days == selectedDays)
+	end
+end
+
+for index, days in ipairs(PERIODS) do
+	local x = CONTENT_RIGHT - (#PERIODS - index + 1) * (PERIOD_BUTTON_WIDTH + PERIOD_BUTTON_GAP) + PERIOD_BUTTON_GAP
+	local caption = days == ALL_TIME and L["All time"] or format(L["%d days"], days)
+	local button = createTabButton("Period"..index, x, PERIOD_BUTTON_WIDTH, caption) --[[@as ACAnalysisPeriodButton]]
+	button.index = index
+	button.days = days
+	button:SetScript("OnClick", function(self)
+		if selectedDays == self.days then return end
+		selectedDays = self.days
+		updatePeriodButtons()
+		if _G.PlaySound then _G.PlaySound(841) end
+		refresh()
+	end)
+	periodButtons[index] = button
 end
 -- Bottom edge of the tab row.
 local tabLine = frame:CreateTexture(nil, "ARTWORK")
@@ -349,10 +412,8 @@ end
 -- Overview page
 -----------------------------------------------------------------------
 local overview = pages[PAGE_OVERVIEW]
-text(overview, "FlowTitle", "GameFontNormal", "TOPLEFT", CONTENT_LEFT, FLOW_TOP + 20)
-	:SetText(format(L["Daily income and expense (last %d days)"], DAYS))
-text(overview, "BalanceTitle", "GameFontNormal", "TOPLEFT", CONTENT_LEFT, BALANCE_TOP + 20)
-	:SetText(format(L["Balance (last %d days)"], DAYS))
+local flowTitle = text(overview, "FlowTitle", "GameFontNormal", "TOPLEFT", CONTENT_LEFT, FLOW_TOP + 20)
+local balanceTitle = text(overview, "BalanceTitle", "GameFontNormal", "TOPLEFT", CONTENT_LEFT, BALANCE_TOP + 20)
 legend(overview, COLOR_INCOME, L["Incomings"], 0, 0,
 	legend(overview, COLOR_EXPENSE, L["Outgoings"], PLOT_LEFT + PLOT_WIDTH, FLOW_TOP + 18))
 
@@ -395,6 +456,17 @@ local function setAxis(plot, top, label)
 	end
 end
 
+---@param hit ACAnalysisHit
+---@param topPlot ACAnalysisPlot
+---@param bottomPlot ACAnalysisPlot
+---@param x number Left edge, relative to the plots
+---@param width number
+local function placeHoverColumn(hit, topPlot, bottomPlot, x, width)
+	hit:ClearAllPoints()
+	hit:SetPoint("TOPLEFT", topPlot, "TOPLEFT", x, 0)
+	hit:SetPoint("BOTTOMRIGHT", bottomPlot, "BOTTOMLEFT", x + width, 0)
+end
+
 ---Hover column across two plots, with a highlight and a tooltip.
 ---@param parent Frame Page
 ---@param topPlot ACAnalysisPlot
@@ -406,8 +478,7 @@ end
 ---@return ACAnalysisHit
 local function createHoverColumn(parent, topPlot, bottomPlot, x, width, index, onEnter)
 	local hit = CreateFrame("Frame", nil, parent) --[[@as ACAnalysisHit]]
-	hit:SetPoint("TOPLEFT", topPlot, "TOPLEFT", x, 0)
-	hit:SetPoint("BOTTOMRIGHT", bottomPlot, "BOTTOMLEFT", x + width, 0)
+	placeHoverColumn(hit, topPlot, bottomPlot, x, width)
 	hit:SetFrameLevel(bottomPlot:GetFrameLevel() + 2)
 	hit:EnableMouse(true)
 	local highlight = hit:CreateTexture(nil, "BACKGROUND")
@@ -442,17 +513,38 @@ end
 local flowPlot = createPlot(overview, "FlowPlot", FLOW_TOP, FLOW_HEIGHT)
 local balancePlot = createPlot(overview, "BalancePlot", BALANCE_TOP, BALANCE_HEIGHT)
 local canDrawLines = balancePlot.CreateLine ~= nil
-local barWidth = max(2, floor(SLOT * 0.36))
+
+-- Smallest gap between two date labels, and the label intervals allowed per unit.
+local LABEL_SPACING = 56
+local LABEL_STEPS = {
+	day = { 1, 2, 5, 7, 10, 15, 30 },
+	week = { 1, 2, 4, 8, 13, 26 },
+	month = { 1, 2, 3, 6, 12 },
+	year = { 1, 2, 5, 10 },
+}
+local FLOW_TITLES = {
+	day = { "Daily income and expense (last %d days)", "Daily income and expense (all time)" },
+	week = { "Weekly income and expense (last %d days)", "Weekly income and expense (all time)" },
+	-- The period buttons never need months or years for a fixed number of days.
+	month = { nil, "Monthly income and expense (all time)" },
+	year = { nil, "Yearly income and expense (all time)" },
+}
 
 ---@type ACAnalysisDay[]
 local slots = {}
+local slotCount = 0
 
 ---@param self ACAnalysisHit
 local function showDayTooltip(self)
 	local data = slots[self.index].data
 	if not data then return end
+	local single = data.lastDay == data.day
 	GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-	GameTooltip:SetText(longDate(data.day))
+	if single then
+		GameTooltip:SetText(longDate(data.day))
+	else
+		GameTooltip:SetText(format("%s - %s", longDate(data.day), longDate(data.lastDay)))
+	end
 	if data.noData then
 		GameTooltip:AddLine(L["Not tracked yet"], 0.6, 0.6, 0.6)
 	else
@@ -463,68 +555,187 @@ local function showDayTooltip(self)
 	if data.balance then
 		GameTooltip:AddDoubleLine(L["Balance"], money(data.balance), 1, 0.82, 0, 1, 1, 1)
 		if data.carried then
-			GameTooltip:AddLine(L["No record that day; the last known balance is shown."], 0.6, 0.6, 0.6, true)
+			GameTooltip:AddLine(single and L["No record that day; the last known balance is shown."]
+				or L["No record in this period; the last known balance is shown."], 0.6, 0.6, 0.6, true)
 		end
 	end
 	GameTooltip:Show()
 end
 
-for i = 1, DAYS do
-	local x = (i - 1) * SLOT
+---Regions of one bar slot, created on first use.
+---@param i integer
+---@return ACAnalysisDay
+local function getSlot(i)
+	if slots[i] then return slots[i] end
 	local slot = {} --[[@as ACAnalysisDay]]
 	slot.income = flowPlot:CreateTexture(nil, "ARTWORK")
 	slot.income:SetColorTexture(COLOR_INCOME[1], COLOR_INCOME[2], COLOR_INCOME[3])
-	slot.income:SetWidth(barWidth)
-	slot.income:SetPoint("BOTTOMRIGHT", flowPlot, "BOTTOMLEFT", x + SLOT / 2, 0)
 	slot.expense = flowPlot:CreateTexture(nil, "ARTWORK")
 	slot.expense:SetColorTexture(COLOR_EXPENSE[1], COLOR_EXPENSE[2], COLOR_EXPENSE[3])
-	slot.expense:SetWidth(barWidth)
-	slot.expense:SetPoint("BOTTOMLEFT", flowPlot, "BOTTOMLEFT", x + SLOT / 2, 0)
 	slot.dot = balancePlot:CreateTexture(nil, "OVERLAY")
-	slot.dot:SetSize(5, 5)
 	slot.dot:SetColorTexture(COLOR_BALANCE[1], COLOR_BALANCE[2], COLOR_BALANCE[3])
-	if canDrawLines and i > 1 then
+	if canDrawLines then
 		slot.line = balancePlot:CreateLine(nil, "ARTWORK")
 		slot.line:SetThickness(2)
 		slot.line:SetColorTexture(COLOR_BALANCE[1], COLOR_BALANCE[2], COLOR_BALANCE[3], 0.9)
 	end
 	slot.dateText = balancePlot:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-	slot.dateText:SetPoint("TOP", balancePlot, "BOTTOMLEFT", x + SLOT / 2, -4)
-
-	slot.hit = createHoverColumn(overview, flowPlot, balancePlot, x, SLOT, i, showDayTooltip)
+	slot.hit = createHoverColumn(overview, flowPlot, balancePlot, 0, 1, i, showDayTooltip)
 	slots[i] = slot
+	return slot
+end
+
+---Spreads count slots over the plot width and hides the rest.
+---@param count integer
+local function layoutSlots(count)
+	if count == slotCount then return end
+	local width = PLOT_WIDTH / count
+	local barWidth = min(24, max(1, floor(width * 0.36)))
+	local dotSize = width >= 10 and 5 or 3
+	for i = 1, max(count, #slots) do
+		if i <= count then
+			local slot = getSlot(i)
+			local x = (i - 1) * width
+			slot.income:SetWidth(barWidth)
+			slot.income:ClearAllPoints()
+			slot.income:SetPoint("BOTTOMRIGHT", flowPlot, "BOTTOMLEFT", x + width / 2, 0)
+			slot.expense:SetWidth(barWidth)
+			slot.expense:ClearAllPoints()
+			slot.expense:SetPoint("BOTTOMLEFT", flowPlot, "BOTTOMLEFT", x + width / 2, 0)
+			slot.dot:SetSize(dotSize, dotSize)
+			slot.dateText:ClearAllPoints()
+			slot.dateText:SetPoint("TOP", balancePlot, "BOTTOMLEFT", x + width / 2, -4)
+			placeHoverColumn(slot.hit, flowPlot, balancePlot, x, width)
+			slot.hit:Show()
+		else
+			local slot = slots[i]
+			slot.data = nil
+			slot.income:Hide()
+			slot.expense:Hide()
+			slot.dot:Hide()
+			if slot.line then slot.line:Hide() end
+			slot.dateText:SetText("")
+			slot.hit:Hide()
+		end
+	end
+	slotCount = count
+end
+
+---Unit of the Overview bars for a period of dayCount days.
+---@param dayCount integer
+---@return "day"|"week"|"month"|"year"
+local function overviewUnit(dayCount)
+	if dayCount <= MAX_DAILY_SLOTS then return "day" end
+	if dayCount <= MAX_WEEKLY_SLOTS * 7 then return "week" end
+	if dayCount <= MAX_MONTHLY_SLOTS * 28 then return "month" end
+	return "year"
+end
+
+---@return integer weekstart 1 = Sunday ... 7 = Saturday, from the classic option
+local function weekStart()
+	local addon = getAddon()
+	local profile = addon and addon.db and addon.db.profile
+	return profile and tonumber(profile.weekstart) or 1
+end
+
+---Points of the Overview: one per day, or one per week, month or year.
+---@param flows ACHistoryDailyPoint[]
+---@param balances ACHistoryBalanceSeries
+---@param unit "day"|"week"|"month"|"year"
+---@return ACAnalysisDayData[]
+local function overviewPoints(flows, balances, unit)
+	local points = {}
+	local groups = unit ~= "day" and History:AggregateBy(flows, unit, weekStart()) or nil
+	local g = 0
+	for i, p in ipairs(flows) do
+		local b = balances.total[i]
+		local point
+		if groups then
+			-- Groups follow the days in order; the first one may start before the period.
+			while groups[g + 1] and (g == 0 or p.day >= groups[g + 1].day) do g = g + 1 end
+			point = points[g]
+			if not point then
+				local group = groups[g]
+				point = {
+					day = p.day, income = group.income, expense = group.expense, net = group.net,
+					noData = group.noData, carried = false,
+				}
+				points[g] = point
+			end
+		else
+			point = {
+				day = p.day, income = p.income, expense = p.expense, net = p.net,
+				noData = p.noData, carried = false,
+			}
+			points[i] = point
+		end
+		point.lastDay = p.day
+		if b.bal then
+			point.balance = b.bal
+			if not b.carried then point.recorded = true end
+		end
+	end
+	for _, point in ipairs(points) do
+		point.carried = point.balance ~= nil and not point.recorded
+		point.recorded = nil
+	end
+	return points
+end
+
+---@param day integer YYYYMMDD, first day of the point
+---@param unit "day"|"week"|"month"|"year"
+---@return string
+local function pointLabel(day, unit)
+	if unit == "month" then return format("%d/%02d", floor(day / 10000), floor(day / 100) % 100) end
+	if unit == "year" then return tostring(floor(day / 10000)) end
+	return shortDate(day)
 end
 
 ---@param flows ACHistoryDailyPoint[]
 ---@param balances ACHistoryBalanceSeries
 local function drawOverview(flows, balances)
+	local unit = overviewUnit(#flows)
+	local titles = FLOW_TITLES[unit]
+	flowTitle:SetText(periodTitle(titles[1], titles[2]))
+	balanceTitle:SetText(periodTitle("Balance (last %d days)", "Balance (all time)"))
+
+	local points = overviewPoints(flows, balances, unit)
+	local count = #points
+	layoutSlots(count)
+	local width = PLOT_WIDTH / count
+
 	local flowMax, balanceMax = 0, 0
-	for i = 1, DAYS do
-		local p, b = flows[i], balances.total[i]
+	for _, p in ipairs(points) do
 		flowMax = max(flowMax, p.income, p.expense)
-		if b.bal then balanceMax = max(balanceMax, b.bal) end
+		if p.balance then balanceMax = max(balanceMax, p.balance) end
 	end
 	local flowTop, balanceTop = axisMax(flowMax), axisMax(balanceMax)
 	setAxis(flowPlot, flowTop)
 	setAxis(balancePlot, balanceTop)
 
+	local steps = LABEL_STEPS[unit]
+	local labelStep = steps[#steps]
+	for _, step in ipairs(steps) do
+		if step * width >= LABEL_SPACING then
+			labelStep = step
+			break
+		end
+	end
+
 	local prevX, prevY
-	for i = 1, DAYS do
-		local slot, p, b = slots[i], flows[i], balances.total[i]
-		slot.data = {
-			day = p.day, income = p.income, expense = p.expense, net = p.net,
-			noData = p.noData, balance = b.bal, carried = b.carried,
-		}
+	for i, p in ipairs(points) do
+		local slot = slots[i]
+		slot.data = p
 		setBar(slot.income, p.noData and 0 or p.income, flowTop)
 		setBar(slot.expense, p.noData and 0 or p.expense, flowTop)
 
-		local x = (i - 0.5) * SLOT
-		local y = b.bal and (b.bal / balanceTop * BALANCE_HEIGHT) or nil
+		local x = (i - 0.5) * width
+		local y = p.balance and (p.balance / balanceTop * BALANCE_HEIGHT) or nil
 		if y then
 			slot.dot:ClearAllPoints()
 			slot.dot:SetPoint("CENTER", balancePlot, "BOTTOMLEFT", x, y)
-			-- Without lines, every day gets a dot; with lines, only the recorded days.
-			slot.dot:SetShown(not canDrawLines or not b.carried)
+			-- Without lines, every point gets a dot; with lines, only the recorded ones.
+			slot.dot:SetShown(not canDrawLines or not p.carried)
 		else
 			slot.dot:Hide()
 		end
@@ -539,8 +750,8 @@ local function drawOverview(flows, balances)
 		end
 		prevX, prevY = x, y
 
-		-- Every 5th day, counted back from today so that today is labelled.
-		slot.dateText:SetText((DAYS - i) % 5 == 0 and shortDate(p.day) or "")
+		-- Counted back from the last point so that the latest one is labelled.
+		slot.dateText:SetText((count - i) % labelStep == 0 and pointLabel(p.day, unit) or "")
 	end
 end
 
@@ -815,10 +1026,8 @@ end
 local hoursPage = pages[PAGE_HOURS]
 local HOURS = 24
 local HOUR_SLOT = PLOT_WIDTH / HOURS
-text(hoursPage, "HourFlowTitle", "GameFontNormal", "TOPLEFT", CONTENT_LEFT, FLOW_TOP + 20)
-	:SetText(format(L["Income and expense by hour (last %d days)"], DAYS))
-text(hoursPage, "HourOnlineTitle", "GameFontNormal", "TOPLEFT", CONTENT_LEFT, BALANCE_TOP + 20)
-	:SetText(format(L["Online time by hour (last %d days)"], DAYS))
+local hourFlowTitle = text(hoursPage, "HourFlowTitle", "GameFontNormal", "TOPLEFT", CONTENT_LEFT, FLOW_TOP + 20)
+local hourOnlineTitle = text(hoursPage, "HourOnlineTitle", "GameFontNormal", "TOPLEFT", CONTENT_LEFT, BALANCE_TOP + 20)
 legend(hoursPage, COLOR_INCOME, L["Incomings"], 0, 0,
 	legend(hoursPage, COLOR_EXPENSE, L["Outgoings"], PLOT_LEFT + PLOT_WIDTH, FLOW_TOP + 18))
 legend(hoursPage, COLOR_ONLINE, L["Online"], 0, 0,
@@ -884,6 +1093,8 @@ end
 
 ---@param hours ACHistoryHour[] Index 0-23
 local function drawHours(hours)
+	hourFlowTitle:SetText(periodTitle("Income and expense by hour (last %d days)", "Income and expense by hour (all time)"))
+	hourOnlineTitle:SetText(periodTitle("Online time by hour (last %d days)", "Online time by hour (all time)"))
 	local flowMax, onlineMax = 0, 0
 	for hour = 0, HOURS - 1 do
 		local h = hours[hour]
@@ -996,13 +1207,30 @@ refresh = function()
 
 	local scope = currentScope()
 	local today = History.DayKey()
-	local fromDay = History.AddDays(today, 1 - DAYS)
+	local fromDay
+	if selectedDays == ALL_TIME then
+		fromDay = min(History:GetFirstDay(scope) or today, today)
+	else
+		fromDay = History.AddDays(today, 1 - selectedDays)
+	end
 	local totals, summary = History:GetTotals(scope, fromDay, today)
 	local balances = History:GetBalanceSeries(scope, fromDay, today)
 	frame.IncomeValue:SetText(money(summary.income))
 	frame.ExpenseValue:SetText(money(summary.expense))
 	frame.NetValue:SetText(money(summary.net))
-	frame.BalanceValue:SetText(format(L["Balance: %s (%d days ago: %s)"], money(balances.closing), DAYS, money(balances.opening)))
+	if selectedDays == ALL_TIME then
+		-- Nothing comes before the first day, so compare with the first known balance.
+		local first
+		for _, point in ipairs(balances.total) do
+			if point.bal then
+				first = point.bal
+				break
+			end
+		end
+		frame.BalanceValue:SetText(format(L["Balance: %s (start of tracking: %s)"], money(balances.closing), money(first)))
+	else
+		frame.BalanceValue:SetText(format(L["Balance: %s (%d days ago: %s)"], money(balances.closing), selectedDays, money(balances.opening)))
+	end
 
 	if selectedPage == PAGE_OVERVIEW then
 		drawOverview(History:GetDailySeries(scope, fromDay, today), balances)
@@ -1032,6 +1260,7 @@ frame:SetScript("OnShow", function(self)
 	_G.SetPortraitTexture(self.Portrait, "player")
 	setupScopeDropDown()
 	updateTabs()
+	updatePeriodButtons()
 	refresh()
 end)
 frame:SetScript("OnMouseDown", function(self, button)

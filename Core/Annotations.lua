@@ -495,12 +495,17 @@ AccountantClassicTabButtonMixin = {}
 ---@field EmptyText FontString
 ---@field Pages Frame[] Overview, Categories, Zones, Hours
 ---@field Tabs ACAnalysisTab[] Parallel to Pages
+---@field PeriodButtons ACAnalysisPeriodButton[] 7, 30, 90, 365 days and all time
 
 ---Page tab of the analysis window.
 ---@class ACAnalysisTab : Button
 ---@field index integer Page index
 ---@field selected Texture Background of the selected tab
 ---@field underline Texture
+
+---Period button in the tab row of the analysis window.
+---@class ACAnalysisPeriodButton : ACAnalysisTab
+---@field days integer Days of the period, 0 for all time
 
 ---One entry (category or zone) of a ranked list on the Categories or Zones page.
 ---@class ACAnalysisRankData
@@ -540,14 +545,17 @@ AccountantClassicTabButtonMixin = {}
 ---@field index integer
 
 ---Values shown in the tooltip of one day.
+---One point of the Overview: a day, or a week, month or year of the period.
 ---@class ACAnalysisDayData
----@field day integer YYYYMMDD
+---@field day integer YYYYMMDD, first day of the point within the period
+---@field lastDay integer YYYYMMDD, last day of the point within the period
+---@field recorded boolean? Working flag while the points are built
 ---@field income integer
 ---@field expense integer
 ---@field net integer
 ---@field noData boolean
 ---@field balance integer?
----@field carried boolean
+---@field carried boolean Balance carried over: no record on any day of the point
 
 ---Regions drawn for one day of the analysis charts.
 ---@class ACAnalysisDay

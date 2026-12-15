@@ -915,6 +915,20 @@ function History:GetDailySeries(scope, fromDay, toDay)
 	return series
 end
 
+---First day with history in scope: the earliest tracking start or recorded day.
+---@param scope ACHistoryScope?
+---@return integer? day YYYYMMDD, nil without characters
+function History:GetFirstDay(scope)
+	local first
+	for _, node in self:IterateChars(scope) do
+		if node.since and (not first or node.since < first) then first = node.since end
+		for day in pairs(node.days) do
+			if not first or day < first then first = day end
+		end
+	end
+	return first
+end
+
 ---Groups a daily series into weeks, months or years.
 ---@param series ACHistoryDailyPoint[]
 ---@param unit "week"|"month"|"year"
