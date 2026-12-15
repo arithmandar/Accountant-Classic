@@ -17,6 +17,8 @@ local format = string.format
 local floor, max, log10 = math.floor, math.max, math.log10
 local tsort = table.sort
 local CreateFrame, UIParent, GameTooltip = _G.CreateFrame, _G.UIParent, _G.GameTooltip
+local C_CurrencyInfo = _G.C_CurrencyInfo
+local GetCoinTextureString = C_CurrencyInfo.GetCoinTextureString
 local L = LibStub("AceLocale-3.0"):GetLocale(private.addon_name)
 local LibDD = LibStub:GetLibrary("LibUIDropDownMenu-4.0") --[[@as ACLibUIDropDownMenu]]
 local History = private.History
@@ -53,7 +55,7 @@ local function money(copper)
 	if not copper then return "-" end
 	local negative = copper < 0
 	local abs = negative and -copper or copper
-	local text = _G.GetCoinTextureString and _G.GetCoinTextureString(abs) or History.FormatCopper(abs)
+	local text = GetCoinTextureString and GetCoinTextureString(abs) or History.FormatCopper(abs)
 	if negative then return "|cffff2020-"..text.."|r" end
 	return text
 end
