@@ -22,8 +22,10 @@ local format = string.format
 local floor, max, log10 = math.floor, math.max, math.log10
 local tsort = table.sort
 local CreateFrame, UIParent, GameTooltip = _G.CreateFrame, _G.UIParent, _G.GameTooltip
+-- C_CurrencyInfo.GetCoinTextureString replaces the deprecated global; keep the global
+-- as a fallback for clients without it.
 local C_CurrencyInfo = _G.C_CurrencyInfo
-local GetCoinTextureString = C_CurrencyInfo.GetCoinTextureString
+local GetCoinTextureString = (C_CurrencyInfo and C_CurrencyInfo.GetCoinTextureString) or _G.GetCoinTextureString
 local L = LibStub("AceLocale-3.0"):GetLocale(private.addon_name)
 local LibDD = LibStub:GetLibrary("LibUIDropDownMenu-4.0") --[[@as ACLibUIDropDownMenu]]
 local History = private.History
