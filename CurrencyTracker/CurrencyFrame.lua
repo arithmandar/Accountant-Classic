@@ -1188,6 +1188,10 @@ function UI:Initialize()
     if not f.ColumnDividers and AccountantClassic_CreateColumnDividers then
         f.ColumnDividers = AccountantClassic_CreateColumnDividers(f, COL.DIVIDERS, 91, 471)
     end
+    -- Row dividers below the header row and between the 18 rows (20 px apart)
+    if not f.RowDividers and AccountantClassic_CreateRowDividers then
+        f.RowDividers = AccountantClassic_CreateRowDividers(f, 112, 20, 18)
+    end
 
     -- Set character portrait
     local portrait = _G[f:GetName() .. "Portrait"]

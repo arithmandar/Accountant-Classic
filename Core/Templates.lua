@@ -123,3 +123,28 @@ function AccountantClassic_CreateColumnDividers(parent, xs, top, bottom)
 	end
 	return dividers
 end
+
+-- Row dividers: 1 px lines in the colour of the lines that used to be part of the window
+-- background, so that each window can draw lines that match its own rows.
+local ROW_DIVIDER_LEFT, ROW_DIVIDER_RIGHT = 20, 629 -- inside the inner border of the background
+local ROW_DIVIDER_R, ROW_DIVIDER_G, ROW_DIVIDER_B = 0.27, 0.26, 0.27
+
+---Draws horizontal row dividers on parent at top, top + step, ... (count lines).
+---@param parent Frame
+---@param top number First line, offset down from the top edge of parent
+---@param step number Distance between two lines
+---@param count integer Number of lines
+---@return Texture[]
+function AccountantClassic_CreateRowDividers(parent, top, step, count)
+	local dividers = {}
+	for i = 1, count do
+		local y = -(top + (i - 1) * step)
+		local line = parent:CreateTexture(nil, "ARTWORK", nil, 1)
+		line:SetColorTexture(ROW_DIVIDER_R, ROW_DIVIDER_G, ROW_DIVIDER_B, 1)
+		line:SetHeight(1)
+		line:SetPoint("TOPLEFT", parent, "TOPLEFT", ROW_DIVIDER_LEFT, y)
+		line:SetPoint("TOPRIGHT", parent, "TOPLEFT", ROW_DIVIDER_RIGHT, y)
+		dividers[i] = line
+	end
+	return dividers
+end

@@ -64,6 +64,8 @@ texture(frame, "AccountantClassicFrameLeft", "ARTWORK", "Interface\\AddOns\\Acco
 texture(frame, "AccountantClassicFrameRight", "ARTWORK", "Interface\\AddOns\\Accountant_Classic\\Images\\AccountantClassicFrame-Right", 128, 512, "TOPLEFT", frame, "TOPLEFT", 512, 0)
 -- Source | In | Out
 frame.ColumnDividers = AccountantClassic_CreateColumnDividers(frame, { 308, 468 }, 91, 471)
+-- Below the header row and between the 18 rows (19 px rows with a 1 px gap)
+frame.RowDividers = AccountantClassic_CreateRowDividers(frame, 112, 20, 18)
 label(frame, "AccountantClassicFrameTitleText", "TitleText", "GameFontHighlight", "TOP", frame, "TOP", 0, -21, 620, 14):SetText("ACCLOC_TITLE")
 label(frame, "AccountantClassicFrameSource", "Source", "GameFontHighlight", "TOPLEFT", frame, "TOPLEFT", 24, -93)
 label(frame, "AccountantClassicFrameIn", "In", "GameFontHighlight", "TOPRIGHT", frame, "TOPLEFT", 460, -93)
