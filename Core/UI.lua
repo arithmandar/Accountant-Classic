@@ -99,7 +99,8 @@ scroll:SetScript("OnShow", function()
 end)
 
 local close = CreateFrame("Button", "AccountantClassicFrameCloseButton", frame, "UIPanelCloseButton")
-close:SetPoint("TOPRIGHT", frame, "TOPRIGHT", classic and 3 or 0, classic and -12 or -16)
+close:SetPoint("TOPRIGHT", frame, "TOPRIGHT", classic and 3 or -4, classic and -12 or -18)
+close:SetSize(20, 20)
 
 ---@param name string
 ---@param text string

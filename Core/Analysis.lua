@@ -218,7 +218,8 @@ frame.EmptyText:SetText(L["No history recorded yet."])
 frame.EmptyText:Hide()
 
 local close = CreateFrame("Button", FRAME_NAME.."CloseButton", frame, "UIPanelCloseButton")
-close:SetPoint("TOPRIGHT", frame, "TOPRIGHT", classic and 3 or 0, classic and -12 or -16)
+close:SetPoint("TOPRIGHT", frame, "TOPRIGHT", classic and 3 or -4, classic and -12 or -18)
+close:SetSize(20, 20)
 
 ---@param name string
 ---@param caption string
@@ -1048,9 +1049,9 @@ end)
 local main = _G.AccountantClassicFrame
 if main then
 	local button = CreateFrame("Button", "AccountantClassicFrameAnalysisButton", main)
-	button:SetSize(18, 18)
+	button:SetSize(16, 16)
 	-- Inside the title bar of the frame art, left of the close button slot.
-	button:SetPoint("TOPRIGHT", main, "TOPRIGHT", -30, -18)
+	button:SetPoint("TOPRIGHT", main, "TOPRIGHT", -28, -20)
 	local icon = button:CreateTexture(nil, "ARTWORK")
 	icon:SetAllPoints()
 	icon:SetTexture(ICON)
