@@ -487,8 +487,42 @@ AccountantClassicTabButtonMixin = {}
 ---@class ACAnalysisFrame : Frame
 ---@field Portrait Texture
 ---@field TitleText FontString
----@field Summary FontString
----@field Placeholder FontString
+---@field IncomeValue FontString
+---@field ExpenseValue FontString
+---@field NetValue FontString
+---@field BalanceValue FontString
+---@field FlowTitle FontString
+---@field BalanceTitle FontString
+---@field EmptyText FontString
+
+---Chart area of the analysis window.
+---@class ACAnalysisPlot : Frame
+---@field grid table<integer, Texture> Horizontal grid lines, 0 = baseline
+---@field labels table<integer, FontString> Axis labels, parallel to grid
+
+---Hover column of one day in the analysis charts.
+---@class ACAnalysisHit : Frame
+---@field index integer
+
+---Values shown in the tooltip of one day.
+---@class ACAnalysisDayData
+---@field day integer YYYYMMDD
+---@field income integer
+---@field expense integer
+---@field net integer
+---@field noData boolean
+---@field balance integer?
+---@field carried boolean
+
+---Regions drawn for one day of the analysis charts.
+---@class ACAnalysisDay
+---@field income Texture Income bar
+---@field expense Texture Expense bar
+---@field dot Texture Balance point
+---@field line Line? Balance segment from the previous day; nil without Frame:CreateLine
+---@field dateText FontString
+---@field hit ACAnalysisHit
+---@field data ACAnalysisDayData?
 
 ---@class ACMoneyInfoFrame : Frame
 ---@field Text FontString

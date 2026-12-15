@@ -474,8 +474,15 @@ L["No zone data recorded for this category."] = "No zone data recorded for this 
 L["Zones"] = "Zones"
 L["General"] = "General"
 
+
 -- Analysis window
 L["Analysis"] = "Analysis"
 L["Open the analysis window."] = "Open the analysis window."
-L["The analysis pages are under construction."] = "The analysis pages are under construction."
-L["Balance of the last %d days: %s -> %s"] = "Balance of the last %d days: %s -> %s"
+L["Daily income and expense (last %d days)"] = "Daily income and expense (last %d days)"
+L["Balance (last %d days)"] = "Balance (last %d days)"
+L["Balance"] = "Balance"
+L["Balance: %s (%d days ago: %s)"] = "Balance: %s (%d days ago: %s)"
+L["Not tracked yet"] = "Not tracked yet"
+L["No record that day; the last known balance is shown."] = "No record that day; the last known balance is shown."
+L["No history recorded yet."] = "No history recorded yet."
+L["Removed character"] = "Removed character"

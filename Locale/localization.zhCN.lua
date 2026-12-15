@@ -474,8 +474,15 @@ L["No zone data recorded for this category."] = "该分类在此期间无区域�
 L["Zones"] = "个区域"
 L["General"] = "通用/本地图"
 
+
 -- Analysis window
 L["Analysis"] = "分析"
 L["Open the analysis window."] = "打开分析窗口。"
-L["The analysis pages are under construction."] = "分析页面制作中。"
-L["Balance of the last %d days: %s -> %s"] = "近 %d 天结余：%s → %s"
+L["Daily income and expense (last %d days)"] = "每日收支（近 %d 天）"
+L["Balance (last %d days)"] = "结余（近 %d 天）"
+L["Balance"] = "结余"
+L["Balance: %s (%d days ago: %s)"] = "结余：%s（%d 天前：%s）"
+L["Not tracked yet"] = "尚未开始记录"
+L["No record that day; the last known balance is shown."] = "当天无记录，显示前一笔已知结余。"
+L["No history recorded yet."] = "尚无历史记录。"
+L["Removed character"] = "已移除的角色"
