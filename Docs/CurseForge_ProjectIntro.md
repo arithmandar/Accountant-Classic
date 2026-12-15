@@ -1,6 +1,6 @@
 # Summary
 
-**Accountant Classic** helps you track the gold your World of Warcraft characters earn and spend, and, since version 2.31, the currencies they earn and spend as well.
+**Accountant Classic** helps you track the gold your World of Warcraft characters earn and spend, and, since version 2.31, the currencies they earn and spend as well. Version 2.32 adds an analysis window with charts and rankings of your income and expenses over time.
 
 It records session activity and long-term totals, helping you understand where your money comes from and where it goes. Track income and expenses from vendors, loot, quests, repairs, mail, trades, the auction house, the guild and Warband bank, and other in-game sources.
 
@@ -14,6 +14,7 @@ Accountant Classic supports Retail, WoW Forever, Classic Era, Burning Crusade Cl
 *   Switch quickly between characters to review their financial history, or compare all characters on the All Chars tab.
 *   Store character data separately by realm, including characters with the same name on different realms.
 *   Click a category row to open the zone breakdown and see in which zones and sub-zones you earned or spent that money.
+*   Open the analysis window to see your income, expenses, and balance over the last 7, 30, 90, or 365 days, or all time, with rankings by category and zone and a breakdown by hour of the day.
 *   Track currencies with the Currency Tracker: income and outgoing by source and period, for every character.
 *   Use an optional floating money frame to monitor your current money in real time.
 *   Show your money or session income on the minimap button tooltip and on LDB displays such as Titan Panel or ChocolateBar.
@@ -29,6 +30,19 @@ Open Accountant Classic by using one of the following methods:
 *   Right-click the floating money frame, if it is enabled.
 
 The floating money frame displays your current money while you play. Drag it with the left mouse button, and right-click it to open the Accountant Classic window.
+
+## Analysis Window
+
+The analysis window turns the daily history that Accountant Classic records into reports.
+
+*   Open it with the analysis button in the title bar of the main window, or with `/accountant analysis`.
+*   Choose all characters or one character, and a period: the last 7, 30, 90, or 365 days, or all time since tracking began.
+*   **Overview:** income and expense bars with your closing balance as a curve. Long periods are grouped by week, month, or year.
+*   **Categories:** income and expense ranked by category, with the share, number of records, average, and largest amount in the tooltip.
+*   **Zones:** income and expense ranked by zone, with the main categories and sub-zones of each zone in the tooltip.
+*   **Hours:** income, expense, and online time by hour of the day, including AFK time and income per online hour.
+
+Warband bank transfers are shown separately and are not counted as income or expense. The reports start from the day the history began recording (version 2.30.02 or later).
 
 ## Currency Tracker
 
@@ -75,7 +89,7 @@ Accountant Classic includes community translations for the following languages:
 *   Mexican Spanish — IsabelGarcia
 *   Portuguese — Canettieri
 
-The Currency Tracker is currently available in English, Traditional Chinese, and Simplified Chinese; other languages show its texts in English.
+The Currency Tracker and the analysis window are currently available in English, Traditional Chinese, and Simplified Chinese; other languages show their texts in English.
 
 Would you like to help translate Accountant Classic, or improve an existing translation? The translations are kept in the [Locale folder](https://github.com/arithmandar/Accountant-Classic/tree/main/Locale) on GitHub, one file per language (for example `localization.deDE.lua`). `localization.enUS.lua` lists every string.
 
