@@ -454,6 +454,15 @@ function addon:ShowCurrencyWindow()
 	CurrencyTracker:OpenUI(true) -- the currency window applies the shared position on show
 end
 
+---Switches from the main window to the analysis window (Core/Analysis.lua).
+function addon:ShowAnalysisWindow()
+	local analysis = _G["AccountantClassicAnalysisFrame"]
+	if not analysis then return end
+	local main = _G["AccountantClassicFrame"]
+	if main then main:Hide() end
+	analysis:Show() -- the analysis window applies the shared position on show
+end
+
 ---Switches back to the main window, shown at the shared position. Uses Show(), not
 ---ShowUIPanel(), which would move it to the UI panel area.
 ---@param from Frame? The window to close, e.g. the currency window
@@ -1529,6 +1538,8 @@ local function accountantSlash(msg)
 		if CurrencyTracker and CurrencyTracker.OpenUI then
 			CurrencyTracker:OpenUI()
 		end
+	elseif args[1] == 'analysis' then
+		addon:ShowAnalysisWindow()
 	elseif args[1] == 'verbose' then
 		if AccountantClassic_Verbose == nil then
 			AccountantClassic_Verbose = 1
@@ -1543,7 +1554,8 @@ local function accountantSlash(msg)
 		historySlash(args[2], args[3])
 	else
 		addon:PrintMessage("/accountant log\n")
-		addon:PrintMessage("/accountant history [today | zones | verify | stats | wipe]")
+		addon:PrintMessage("/accountant analysis")
+		addon:PrintMessage("/accountant history [today | zones | balance | verify | stats | wipe]")
 	end
 end
 

@@ -481,6 +481,14 @@ AccountantClassicTabButtonMixin = {}
 ---@field maxTabWidth number?
 ---@field selectedTab integer?
 ---@field _accountantInitialized boolean?
+---@field AnalysisButton Button? Title bar button that opens the analysis window
+
+---Analysis window (Core/Analysis.lua).
+---@class ACAnalysisFrame : Frame
+---@field Portrait Texture
+---@field TitleText FontString
+---@field Summary FontString
+---@field Placeholder FontString
 
 ---@class ACMoneyInfoFrame : Frame
 ---@field Text FontString
@@ -508,6 +516,13 @@ AccountantClassicFrameCharacterDropDown = nil
 
 ---@type ACMoneyInfoFrame
 AccountantClassicMoneyInfoFrame = nil
+
+---@type ACAnalysisFrame
+AccountantClassicAnalysisFrame = nil
+
+---Title bar button of the main window that opens the analysis window.
+---@type Button
+AccountantClassicFrameAnalysisButton = nil
 
 ------------------------------------------------------------------------
 -- LibUIDropDownMenu-4.0 (no annotations ship with the library)

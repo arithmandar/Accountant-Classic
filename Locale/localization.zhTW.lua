@@ -476,3 +476,9 @@ L["Click to view zone breakdown"] = "點擊查看區域排行"
 L["No zone data recorded for this category."] = "該分類在此期間無區域明細記錄。"
 L["Zones"] = "個區域"
 L["General"] = "通用/本地圖"
+
+-- Analysis window
+L["Analysis"] = "分析"
+L["Open the analysis window."] = "開啟分析視窗。"
+L["The analysis pages are under construction."] = "分析頁面製作中。"
+L["Balance of the last %d days: %s -> %s"] = "近 %d 天結餘：%s → %s"

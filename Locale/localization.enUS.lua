@@ -473,3 +473,9 @@ L["Click to view zone breakdown"] = "Click to view zone breakdown"
 L["No zone data recorded for this category."] = "No zone data recorded for this category."
 L["Zones"] = "Zones"
 L["General"] = "General"
+
+-- Analysis window
+L["Analysis"] = "Analysis"
+L["Open the analysis window."] = "Open the analysis window."
+L["The analysis pages are under construction."] = "The analysis pages are under construction."
+L["Balance of the last %d days: %s -> %s"] = "Balance of the last %d days: %s -> %s"

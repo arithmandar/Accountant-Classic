@@ -60,4 +60,5 @@ Core\Tabs.lua
 Core\MoneyFrame.lua
 Core\Config.lua
 Core\ZoneBreakdown.lua
+Core\Analysis.lua
 CurrencyTracker\CurrencyTracker.xml
