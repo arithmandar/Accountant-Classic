@@ -502,7 +502,7 @@ AccountantClassicTabButtonMixin = {}
 ---@field selected Texture Background of the selected tab
 ---@field underline Texture
 
----One category of a ranked list on the Categories page.
+---One entry (category or zone) of a ranked list on the Categories or Zones page.
 ---@class ACAnalysisRankData
 ---@field name string Display name
 ---@field amount integer Copper
@@ -510,7 +510,11 @@ AccountantClassicTabButtonMixin = {}
 ---@field count integer Number of records
 ---@field largest integer? Largest single record
 ---@field share number 0-1 of the period total
----@field merged string? Names of the categories merged into this row
+---@field merged string? Names of the entries merged into this row
+---@field details ACAnalysisDetailLine[]? Extra tooltip lines (Zones page)
+
+---Tooltip line of a ranked entry: { heading } or { name, value }.
+---@alias ACAnalysisDetailLine string[]
 
 ---@class ACAnalysisRankRow : Frame
 ---@field rank FontString
@@ -519,9 +523,10 @@ AccountantClassicTabButtonMixin = {}
 ---@field value FontString
 ---@field data ACAnalysisRankData?
 
----Ranked list (income or expense) on the Categories page.
+---Ranked list (income or expense) on the Categories or Zones page.
 ---@class ACAnalysisRankColumn
 ---@field rows ACAnalysisRankRow[]
+---@field barMax number Width of the longest bar
 ---@field total FontString
 ---@field empty FontString
 
@@ -553,6 +558,24 @@ AccountantClassicTabButtonMixin = {}
 ---@field dateText FontString
 ---@field hit ACAnalysisHit
 ---@field data ACAnalysisDayData?
+
+---Values shown in the tooltip of one hour on the Hours page.
+---@class ACAnalysisHourData
+---@field hour integer 0-23
+---@field i integer Copper in
+---@field o integer Copper out
+---@field m integer Online minutes
+---@field a integer AFK minutes (at most m)
+
+---Regions drawn for one hour on the Hours page.
+---@class ACAnalysisHour
+---@field income Texture Income bar
+---@field expense Texture Expense bar
+---@field afk Texture AFK minutes, bottom of the online bar
+---@field active Texture Active minutes, stacked on the AFK part
+---@field hourText FontString
+---@field hit ACAnalysisHit
+---@field data ACAnalysisHourData?
 
 ---@class ACMoneyInfoFrame : Frame
 ---@field Text FontString

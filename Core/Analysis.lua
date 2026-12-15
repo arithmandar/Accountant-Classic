@@ -9,8 +9,12 @@
 -- - Overview: income and expense per day as bars and the closing balance
 --   as a curve over the last DAYS days
 -- - Categories: income and expense of each category, ranked
--- - Zones, Hours: to come
+-- - Zones: income and expense of each zone, ranked, with the main
+--   categories and sub-zones of each zone in the tooltip
+-- - Hours: income, expense and online time by hour of the day
 -- Transfers (the Warband bank) are never counted as income or expense.
+-- Money found at login has no place and no hour, so it is only part of
+-- the header, the Overview and the Categories page.
 -----------------------------------------------------------------------
 
 local _G = getfenv(0)
@@ -19,7 +23,7 @@ local private = select(2, ...)
 
 local pairs, ipairs, next, tostring = _G.pairs, _G.ipairs, _G.next, _G.tostring
 local format = string.format
-local floor, max, log10 = math.floor, math.max, math.log10
+local floor, max, min, log10 = math.floor, math.max, math.min, math.log10
 local tsort = table.sort
 local CreateFrame, UIParent, GameTooltip = _G.CreateFrame, _G.UIParent, _G.GameTooltip
 -- C_CurrencyInfo.GetCoinTextureString replaces the deprecated global; keep the global
@@ -51,6 +55,8 @@ local RANK_COLUMN_WIDTH = 284
 local COLOR_INCOME = { 0.25, 0.80, 0.30 }
 local COLOR_EXPENSE = { 0.90, 0.28, 0.22 }
 local COLOR_BALANCE = { 1.00, 0.82, 0.00 }
+local COLOR_ONLINE = { 0.30, 0.60, 0.95 }
+local COLOR_AFK = { 0.50, 0.50, 0.50 }
 
 local PAGE_OVERVIEW, PAGE_CATEGORIES, PAGE_ZONES, PAGE_HOURS = 1, 2, 3, 4
 
@@ -77,11 +83,15 @@ end
 ---Short axis label, e.g. "2.5g", "40s", "7c".
 ---@param copper number
 ---@return string
+---@param value number
+---@param unit string
+---@return string
+local function trim(value, unit)
+	if value == floor(value) then return format("%d%s", value, unit) end
+	return format("%.1f%s", value, unit)
+end
+
 local function shortMoney(copper)
-	local function trim(value, unit)
-		if value == floor(value) then return format("%d%s", value, unit) end
-		return format("%.1f%s", value, unit)
-	end
 	if copper <= 0 then return "0" end
 	if copper >= 10000 then return trim(copper / 10000, "g") end
 	if copper >= 100 then return trim(copper / 100, "s") end
@@ -99,6 +109,31 @@ local function axisMax(value)
 	local norm = raw / magnitude
 	local step = (norm <= 1 and 1) or (norm <= 2 and 2) or (norm <= 2.5 and 2.5) or (norm <= 5 and 5) or 10
 	return step * magnitude * GRID_STEPS
+end
+
+---Short axis label of a duration, e.g. "2.5h", "40m".
+---@param minutes number
+---@return string
+local function shortMinutes(minutes)
+	if minutes <= 0 then return "0" end
+	if minutes >= 60 then return trim(minutes / 60, "h") end
+	return format("%dm", floor(minutes + 0.5))
+end
+
+---Top of a minutes axis: round minutes up to an hour, round hours above that.
+---@param minutes number
+---@return number
+local function minutesAxisMax(minutes)
+	if minutes <= 0 then return GRID_STEPS * 15 end
+	if minutes <= 60 then return axisMax(minutes) end
+	return axisMax(minutes / 60) * 60
+end
+
+---@param minutes integer
+---@return string
+local function duration(minutes)
+	if minutes >= 60 then return format(L["%d hr %d min"], floor(minutes / 60), minutes % 60) end
+	return format(L["%d min"], minutes)
 end
 
 ---@param day integer YYYYMMDD
@@ -321,14 +356,15 @@ legend(overview, COLOR_INCOME, L["Incomings"], 0, 0,
 	legend(overview, COLOR_EXPENSE, L["Outgoings"], PLOT_LEFT + PLOT_WIDTH, FLOW_TOP + 18))
 
 ---Plot area with horizontal grid lines and axis labels.
+---@param parent Frame Page
 ---@param name string
 ---@param top number
 ---@param height number
 ---@return ACAnalysisPlot
-local function createPlot(name, top, height)
-	local plot = CreateFrame("Frame", FRAME_NAME..name, overview) --[[@as ACAnalysisPlot]]
+local function createPlot(parent, name, top, height)
+	local plot = CreateFrame("Frame", FRAME_NAME..name, parent) --[[@as ACAnalysisPlot]]
 	plot:SetSize(PLOT_WIDTH, height)
-	plot:SetPoint("TOPLEFT", overview, "TOPLEFT", PLOT_LEFT, top)
+	plot:SetPoint("TOPLEFT", parent, "TOPLEFT", PLOT_LEFT, top)
 	local bg = plot:CreateTexture(nil, "BACKGROUND")
 	bg:SetAllPoints()
 	bg:SetColorTexture(0, 0, 0, 0.25)
@@ -349,20 +385,89 @@ local function createPlot(name, top, height)
 end
 
 ---@param plot ACAnalysisPlot
----@param top number Axis maximum in copper
-local function setAxis(plot, top)
+---@param top number Axis maximum (copper, or minutes with shortMinutes)
+---@param label (fun(value: number): string)? Defaults to shortMoney
+local function setAxis(plot, top, label)
+	label = label or shortMoney
 	for step = 0, GRID_STEPS do
-		plot.labels[step]:SetText(shortMoney(top * step / GRID_STEPS))
+		plot.labels[step]:SetText(label(top * step / GRID_STEPS))
 	end
 end
 
-local flowPlot = createPlot("FlowPlot", FLOW_TOP, FLOW_HEIGHT)
-local balancePlot = createPlot("BalancePlot", BALANCE_TOP, BALANCE_HEIGHT)
+---Hover column across two plots, with a highlight and a tooltip.
+---@param parent Frame Page
+---@param topPlot ACAnalysisPlot
+---@param bottomPlot ACAnalysisPlot
+---@param x number Left edge, relative to the plots
+---@param width number
+---@param index integer
+---@param onEnter fun(self: ACAnalysisHit)
+---@return ACAnalysisHit
+local function createHoverColumn(parent, topPlot, bottomPlot, x, width, index, onEnter)
+	local hit = CreateFrame("Frame", nil, parent) --[[@as ACAnalysisHit]]
+	hit:SetPoint("TOPLEFT", topPlot, "TOPLEFT", x, 0)
+	hit:SetPoint("BOTTOMRIGHT", bottomPlot, "BOTTOMLEFT", x + width, 0)
+	hit:SetFrameLevel(bottomPlot:GetFrameLevel() + 2)
+	hit:EnableMouse(true)
+	local highlight = hit:CreateTexture(nil, "BACKGROUND")
+	highlight:SetAllPoints()
+	highlight:SetColorTexture(1, 1, 1, 0.08)
+	highlight:Hide()
+	hit.index = index
+	hit:SetScript("OnEnter", function(self)
+		highlight:Show()
+		onEnter(self)
+	end)
+	hit:SetScript("OnLeave", function()
+		highlight:Hide()
+		GameTooltip:Hide()
+	end)
+	return hit
+end
+
+---@param bar Texture
+---@param value integer
+---@param top number Axis maximum
+---@param height number? Plot height, FLOW_HEIGHT by default
+local function setBar(bar, value, top, height)
+	if value > 0 then
+		bar:SetHeight(max(1, value / top * (height or FLOW_HEIGHT)))
+		bar:Show()
+	else
+		bar:Hide()
+	end
+end
+
+local flowPlot = createPlot(overview, "FlowPlot", FLOW_TOP, FLOW_HEIGHT)
+local balancePlot = createPlot(overview, "BalancePlot", BALANCE_TOP, BALANCE_HEIGHT)
 local canDrawLines = balancePlot.CreateLine ~= nil
 local barWidth = max(2, floor(SLOT * 0.36))
 
 ---@type ACAnalysisDay[]
 local slots = {}
+
+---@param self ACAnalysisHit
+local function showDayTooltip(self)
+	local data = slots[self.index].data
+	if not data then return end
+	GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+	GameTooltip:SetText(longDate(data.day))
+	if data.noData then
+		GameTooltip:AddLine(L["Not tracked yet"], 0.6, 0.6, 0.6)
+	else
+		GameTooltip:AddDoubleLine(L["Incomings"], money(data.income), 1, 1, 1, 1, 1, 1)
+		GameTooltip:AddDoubleLine(L["Outgoings"], money(data.expense), 1, 1, 1, 1, 1, 1)
+		GameTooltip:AddDoubleLine(L["Net Profit / Loss"], money(data.net), 1, 1, 1, 1, 1, 1)
+	end
+	if data.balance then
+		GameTooltip:AddDoubleLine(L["Balance"], money(data.balance), 1, 0.82, 0, 1, 1, 1)
+		if data.carried then
+			GameTooltip:AddLine(L["No record that day; the last known balance is shown."], 0.6, 0.6, 0.6, true)
+		end
+	end
+	GameTooltip:Show()
+end
+
 for i = 1, DAYS do
 	local x = (i - 1) * SLOT
 	local slot = {} --[[@as ACAnalysisDay]]
@@ -385,56 +490,8 @@ for i = 1, DAYS do
 	slot.dateText = balancePlot:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
 	slot.dateText:SetPoint("TOP", balancePlot, "BOTTOMLEFT", x + SLOT / 2, -4)
 
-	-- Hover column across both charts.
-	local hit = CreateFrame("Frame", nil, overview) --[[@as ACAnalysisHit]]
-	hit:SetPoint("TOPLEFT", flowPlot, "TOPLEFT", x, 0)
-	hit:SetPoint("BOTTOMRIGHT", balancePlot, "BOTTOMLEFT", x + SLOT, 0)
-	hit:SetFrameLevel(balancePlot:GetFrameLevel() + 2)
-	hit:EnableMouse(true)
-	local highlight = hit:CreateTexture(nil, "BACKGROUND")
-	highlight:SetAllPoints()
-	highlight:SetColorTexture(1, 1, 1, 0.08)
-	highlight:Hide()
-	hit.index = i
-	hit:SetScript("OnEnter", function(self)
-		highlight:Show()
-		local data = slots[self.index].data
-		if not data then return end
-		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-		GameTooltip:SetText(longDate(data.day))
-		if data.noData then
-			GameTooltip:AddLine(L["Not tracked yet"], 0.6, 0.6, 0.6)
-		else
-			GameTooltip:AddDoubleLine(L["Incomings"], money(data.income), 1, 1, 1, 1, 1, 1)
-			GameTooltip:AddDoubleLine(L["Outgoings"], money(data.expense), 1, 1, 1, 1, 1, 1)
-			GameTooltip:AddDoubleLine(L["Net Profit / Loss"], money(data.net), 1, 1, 1, 1, 1, 1)
-		end
-		if data.balance then
-			GameTooltip:AddDoubleLine(L["Balance"], money(data.balance), 1, 0.82, 0, 1, 1, 1)
-			if data.carried then
-				GameTooltip:AddLine(L["No record that day; the last known balance is shown."], 0.6, 0.6, 0.6, true)
-			end
-		end
-		GameTooltip:Show()
-	end)
-	hit:SetScript("OnLeave", function()
-		highlight:Hide()
-		GameTooltip:Hide()
-	end)
-	slot.hit = hit
+	slot.hit = createHoverColumn(overview, flowPlot, balancePlot, x, SLOT, i, showDayTooltip)
 	slots[i] = slot
-end
-
----@param bar Texture
----@param value integer
----@param top number
-local function setBar(bar, value, top)
-	if value > 0 then
-		bar:SetHeight(max(1, value / top * FLOW_HEIGHT))
-		bar:Show()
-	else
-		bar:Hide()
-	end
 end
 
 ---@param flows ACHistoryDailyPoint[]
@@ -508,6 +565,16 @@ local function showRankTooltip(data, owner)
 	if data.largest and data.largest > 0 then
 		GameTooltip:AddDoubleLine(L["Largest"], money(data.largest), 1, 1, 1, 1, 1, 1)
 	end
+	if data.details then
+		for _, line in ipairs(data.details) do
+			if line[2] then
+				GameTooltip:AddDoubleLine(line[1], line[2], 0.8, 0.8, 0.8, 1, 1, 1)
+			else
+				GameTooltip:AddLine(" ")
+				GameTooltip:AddLine(line[1], 1, 0.82, 0)
+			end
+		end
+	end
 	if data.merged then
 		GameTooltip:AddLine(data.merged, 0.6, 0.6, 0.6, true)
 	end
@@ -515,21 +582,24 @@ local function showRankTooltip(data, owner)
 end
 
 ---One ranked list (income or expense).
+---@param parent Frame Page
 ---@param name string
 ---@param x number Left edge
 ---@param caption string
 ---@param color number[]
+---@param nameWidth number
+---@param barMax number Width of the longest bar
 ---@return ACAnalysisRankColumn
-local function createRankColumn(name, x, caption, color)
-	local column = { rows = {} } --[[@as ACAnalysisRankColumn]]
-	text(categoriesPage, name.."Title", "GameFontNormal", "TOPLEFT", x, RANK_TOP + 22):SetText(caption)
-	column.total = text(categoriesPage, name.."Total", "GameFontHighlightSmall", "TOPRIGHT", x + RANK_COLUMN_WIDTH, RANK_TOP + 20, "RIGHT")
-	column.empty = text(categoriesPage, name.."Empty", "GameFontDisable", "TOPLEFT", x + 4, RANK_TOP - 6)
+local function createRankColumn(parent, name, x, caption, color, nameWidth, barMax)
+	local column = { rows = {}, barMax = barMax } --[[@as ACAnalysisRankColumn]]
+	text(parent, name.."Title", "GameFontNormal", "TOPLEFT", x, RANK_TOP + 22):SetText(caption)
+	column.total = text(parent, name.."Total", "GameFontHighlightSmall", "TOPRIGHT", x + RANK_COLUMN_WIDTH, RANK_TOP + 20, "RIGHT")
+	column.empty = text(parent, name.."Empty", "GameFontDisable", "TOPLEFT", x + 4, RANK_TOP - 6)
 	column.empty:SetText(L["No records in this period."])
 	for i = 1, RANK_ROWS do
-		local row = CreateFrame("Frame", nil, categoriesPage) --[[@as ACAnalysisRankRow]]
+		local row = CreateFrame("Frame", nil, parent) --[[@as ACAnalysisRankRow]]
 		row:SetSize(RANK_COLUMN_WIDTH, RANK_ROW_HEIGHT - 2)
-		row:SetPoint("TOPLEFT", categoriesPage, "TOPLEFT", x, RANK_TOP - (i - 1) * RANK_ROW_HEIGHT)
+		row:SetPoint("TOPLEFT", parent, "TOPLEFT", x, RANK_TOP - (i - 1) * RANK_ROW_HEIGHT)
 		row:EnableMouse(true)
 		local bg = row:CreateTexture(nil, "BACKGROUND")
 		bg:SetAllPoints()
@@ -543,12 +613,12 @@ local function createRankColumn(name, x, caption, color)
 		row.rank:SetText(tostring(i))
 		row.name = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
 		row.name:SetPoint("LEFT", row, "LEFT", 20, 0)
-		row.name:SetSize(NAME_WIDTH, RANK_ROW_HEIGHT - 2)
+		row.name:SetSize(nameWidth, RANK_ROW_HEIGHT - 2)
 		row.name:SetJustifyH("LEFT")
 		if row.name.SetWordWrap then row.name:SetWordWrap(false) end
 		row.bar = row:CreateTexture(nil, "ARTWORK")
 		row.bar:SetHeight(10)
-		row.bar:SetPoint("LEFT", row, "LEFT", 20 + NAME_WIDTH + 4, 0)
+		row.bar:SetPoint("LEFT", row, "LEFT", 20 + nameWidth + 4, 0)
 		row.bar:SetColorTexture(color[1], color[2], color[3], 0.85)
 		row.value = row:CreateFontString(nil, "OVERLAY", "NumberFontNormalSmall")
 		row.value:SetPoint("RIGHT", row, "RIGHT", -4, 0)
@@ -566,35 +636,25 @@ local function createRankColumn(name, x, caption, color)
 	return column
 end
 
-local incomeColumn = createRankColumn("IncomeRank", CONTENT_LEFT, L["Income by category"], COLOR_INCOME)
-local expenseColumn = createRankColumn("ExpenseRank", CONTENT_RIGHT - RANK_COLUMN_WIDTH, L["Expense by category"], COLOR_EXPENSE)
+local incomeColumn = createRankColumn(categoriesPage, "IncomeRank", CONTENT_LEFT, L["Income by category"], COLOR_INCOME, NAME_WIDTH, BAR_MAX)
+local expenseColumn = createRankColumn(categoriesPage, "ExpenseRank", CONTENT_RIGHT - RANK_COLUMN_WIDTH, L["Expense by category"], COLOR_EXPENSE, NAME_WIDTH, BAR_MAX)
 local transferText = text(categoriesPage, "TransferText", "GameFontDisableSmall", "TOPLEFT", CONTENT_LEFT, RANK_TOP - RANK_ROWS * RANK_ROW_HEIGHT - 6)
 transferText:SetWidth(CONTENT_RIGHT - CONTENT_LEFT)
 transferText:SetJustifyH("LEFT")
 
+---Sorts list, merges the rows past RANK_ROWS into one and fills the column.
 ---@param column ACAnalysisRankColumn
----@param totals table<string, ACHistoryBucket>
----@param income boolean
----@param sum integer Total income or expense of the period
-local function drawRankColumn(column, totals, income, sum)
-	---@type ACAnalysisRankData[]
-	local list = {}
-	for category, b in pairs(totals) do
-		local amount = income and b.i or b.o
-		if not History.TRANSFER_CATEGORIES[category] and amount > 0 then
-			list[#list + 1] = {
-				name = categoryName(category), amount = amount, income = income,
-				count = income and b.ni or b.no, largest = income and b.mi or b.mo, share = 0,
-			}
-		end
-	end
+---@param list ACAnalysisRankData[]
+---@param sum integer Total of the period; shares are taken of it
+---@param otherName string Caption of the merged row
+local function fillRankColumn(column, list, sum, otherName)
 	tsort(list, function(a, b)
 		if a.amount ~= b.amount then return a.amount > b.amount end
 		return a.name < b.name
 	end)
-	-- More categories than rows: the smallest ones share the last row.
+	-- More entries than rows: the smallest ones share the last row.
 	if #list > RANK_ROWS then
-		local rest = { name = L["Other categories"], amount = 0, income = income, count = 0, share = 0 }
+		local rest = { name = otherName, amount = 0, income = list[1].income, count = 0, share = 0 }
 		local names = {}
 		for i = RANK_ROWS, #list do
 			rest.amount = rest.amount + list[i].amount
@@ -614,7 +674,7 @@ local function drawRankColumn(column, totals, income, sum)
 			data.share = sum > 0 and data.amount / sum or 0
 			row.name:SetText(data.name)
 			row.value:SetText(money(data.amount))
-			row.bar:SetWidth(max(1, data.amount / top * BAR_MAX))
+			row.bar:SetWidth(max(1, data.amount / top * column.barMax))
 			row:Show()
 		else
 			row:Hide()
@@ -622,6 +682,25 @@ local function drawRankColumn(column, totals, income, sum)
 	end
 	column.empty:SetShown(#list == 0)
 	column.total:SetText(sum > 0 and money(sum) or "")
+end
+
+---@param column ACAnalysisRankColumn
+---@param totals table<string, ACHistoryBucket>
+---@param income boolean
+---@param sum integer Total income or expense of the period
+local function drawRankColumn(column, totals, income, sum)
+	---@type ACAnalysisRankData[]
+	local list = {}
+	for category, b in pairs(totals) do
+		local amount = income and b.i or b.o
+		if not History.TRANSFER_CATEGORIES[category] and amount > 0 then
+			list[#list + 1] = {
+				name = categoryName(category), amount = amount, income = income,
+				count = income and b.ni or b.no, largest = income and b.mi or b.mo, share = 0,
+			}
+		end
+	end
+	fillRankColumn(column, list, sum, L["Other categories"])
 end
 
 ---@param totals table<string, ACHistoryBucket>
@@ -639,10 +718,193 @@ local function drawCategories(totals, summary)
 end
 
 -----------------------------------------------------------------------
--- Zones and Hours pages (to come)
+-- Zones page
 -----------------------------------------------------------------------
-for _, index in ipairs({ PAGE_ZONES, PAGE_HOURS }) do
-	text(pages[index], nil, "GameFontDisable", "CENTER", 320, -280):SetText(L["This page is under construction."])
+local zonesPage = pages[PAGE_ZONES]
+-- Zone names are longer than category names, so the bars are shorter.
+local ZONE_NAME_WIDTH, ZONE_BAR_MAX = 110, 34
+local TOOLTIP_CATEGORIES, TOOLTIP_SUBZONES = 3, 5
+
+local incomeZones = createRankColumn(zonesPage, "IncomeZone", CONTENT_LEFT, L["Income by zone"], COLOR_INCOME, ZONE_NAME_WIDTH, ZONE_BAR_MAX)
+local expenseZones = createRankColumn(zonesPage, "ExpenseZone", CONTENT_RIGHT - RANK_COLUMN_WIDTH, L["Expense by zone"], COLOR_EXPENSE, ZONE_NAME_WIDTH, ZONE_BAR_MAX)
+local unplacedText = text(zonesPage, "UnplacedText", "GameFontDisableSmall", "TOPLEFT", CONTENT_LEFT, RANK_TOP - RANK_ROWS * RANK_ROW_HEIGHT - 6)
+unplacedText:SetWidth(CONTENT_RIGHT - CONTENT_LEFT)
+unplacedText:SetJustifyH("LEFT")
+
+---Largest entries of a location bucket map, as tooltip lines under a heading.
+---@param details table[] Lines to add to
+---@param heading string
+---@param map table<any, ACHistoryLocationBucket>
+---@param income boolean
+---@param limit integer
+---@param nameOf fun(key: any): string
+local function addTopEntries(details, heading, map, income, limit, nameOf)
+	local list = {}
+	for key, b in pairs(map) do
+		local amount = income and b.i or b.o
+		if amount > 0 then list[#list + 1] = { name = nameOf(key), amount = amount } end
+	end
+	if #list == 0 then return end
+	tsort(list, function(a, b)
+		if a.amount ~= b.amount then return a.amount > b.amount end
+		return a.name < b.name
+	end)
+	details[#details + 1] = { heading }
+	for i = 1, min(limit, #list) do
+		details[#details + 1] = { list[i].name, money(list[i].amount) }
+	end
+end
+
+---@param mapID integer
+---@return string
+local function zoneName(mapID)
+	if mapID == History.UNKNOWN_MAP then return L["Unknown"] end
+	return (History:GetLocationKeyName(mapID))
+end
+
+---@param column ACAnalysisRankColumn
+---@param zones table<integer, ACHistoryLocationTotal>
+---@param income boolean
+---@param sum integer Total income or expense of the period
+---@return integer placed Part of sum that has a location
+local function drawZoneColumn(column, zones, income, sum)
+	---@type ACAnalysisRankData[]
+	local list = {}
+	local placed = 0
+	for mapID, zt in pairs(zones) do
+		local amount = income and zt.i or zt.o
+		if amount > 0 then
+			placed = placed + amount
+			local details = {}
+			addTopEntries(details, L["Main categories"], zt.categories, income, TOOLTIP_CATEGORIES, categoryName)
+			if zt.subZones then
+				addTopEntries(details, L["Main sub-zones"], zt.subZones, income, TOOLTIP_SUBZONES, function(subKey)
+					local _, subZone = History:GetLocationKeyName(mapID, subKey)
+					return subZone or subKey
+				end)
+			end
+			list[#list + 1] = {
+				name = zoneName(mapID), amount = amount, income = income,
+				count = income and zt.ni or zt.no, share = 0, details = details,
+			}
+		end
+	end
+	fillRankColumn(column, list, sum, L["Other zones"])
+	return placed
+end
+
+---@param zones table<integer, ACHistoryLocationTotal>
+---@param summary ACHistorySummary
+local function drawZones(zones, summary)
+	local placedIn = drawZoneColumn(incomeZones, zones, true, summary.income)
+	local placedOut = drawZoneColumn(expenseZones, zones, false, summary.expense)
+	-- Money found at login, or logged before locations were recorded, has no zone.
+	local unplacedIn, unplacedOut = summary.income - placedIn, summary.expense - placedOut
+	if unplacedIn > 0 or unplacedOut > 0 then
+		unplacedText:SetText(format(L["Without a location (found at login, or before locations were recorded): income %s, expense %s"],
+			money(max(0, unplacedIn)), money(max(0, unplacedOut))))
+	else
+		unplacedText:SetText("")
+	end
+end
+
+-----------------------------------------------------------------------
+-- Hours page
+-----------------------------------------------------------------------
+local hoursPage = pages[PAGE_HOURS]
+local HOURS = 24
+local HOUR_SLOT = PLOT_WIDTH / HOURS
+text(hoursPage, "HourFlowTitle", "GameFontNormal", "TOPLEFT", CONTENT_LEFT, FLOW_TOP + 20)
+	:SetText(format(L["Income and expense by hour (last %d days)"], DAYS))
+text(hoursPage, "HourOnlineTitle", "GameFontNormal", "TOPLEFT", CONTENT_LEFT, BALANCE_TOP + 20)
+	:SetText(format(L["Online time by hour (last %d days)"], DAYS))
+legend(hoursPage, COLOR_INCOME, L["Incomings"], 0, 0,
+	legend(hoursPage, COLOR_EXPENSE, L["Outgoings"], PLOT_LEFT + PLOT_WIDTH, FLOW_TOP + 18))
+legend(hoursPage, COLOR_ONLINE, L["Online"], 0, 0,
+	legend(hoursPage, COLOR_AFK, L["AFK"], PLOT_LEFT + PLOT_WIDTH, BALANCE_TOP + 18))
+
+local hourFlowPlot = createPlot(hoursPage, "HourFlowPlot", FLOW_TOP, FLOW_HEIGHT)
+local hourOnlinePlot = createPlot(hoursPage, "HourOnlinePlot", BALANCE_TOP, BALANCE_HEIGHT)
+local hourBarWidth = max(2, floor(HOUR_SLOT * 0.36))
+local onlineBarWidth = max(2, floor(HOUR_SLOT * 0.6))
+
+---@type ACAnalysisHour[]
+local hourSlots = {}
+
+---@param self ACAnalysisHit
+local function showHourTooltip(self)
+	local data = hourSlots[self.index].data
+	if not data then return end
+	GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+	GameTooltip:SetText(format("%02d:00 - %02d:59", data.hour, data.hour))
+	if data.i == 0 and data.o == 0 and data.m == 0 then
+		GameTooltip:AddLine(L["No records in this period."], 0.6, 0.6, 0.6)
+	else
+		GameTooltip:AddDoubleLine(L["Incomings"], money(data.i), 1, 1, 1, 1, 1, 1)
+		GameTooltip:AddDoubleLine(L["Outgoings"], money(data.o), 1, 1, 1, 1, 1, 1)
+		GameTooltip:AddDoubleLine(L["Net Profit / Loss"], money(data.i - data.o), 1, 1, 1, 1, 1, 1)
+		GameTooltip:AddDoubleLine(L["Online time"], duration(data.m), 1, 1, 1, 1, 1, 1)
+		if data.a > 0 then
+			GameTooltip:AddDoubleLine(L["AFK time"], duration(data.a), 1, 1, 1, 1, 1, 1)
+		end
+		if data.m > 0 then
+			GameTooltip:AddDoubleLine(L["Income per online hour"], money(floor(data.i * 60 / data.m + 0.5)), 1, 0.82, 0, 1, 1, 1)
+		end
+	end
+	GameTooltip:Show()
+end
+
+for hour = 0, HOURS - 1 do
+	local i = hour + 1
+	local x = hour * HOUR_SLOT
+	local slot = {} --[[@as ACAnalysisHour]]
+	slot.income = hourFlowPlot:CreateTexture(nil, "ARTWORK")
+	slot.income:SetColorTexture(COLOR_INCOME[1], COLOR_INCOME[2], COLOR_INCOME[3])
+	slot.income:SetWidth(hourBarWidth)
+	slot.income:SetPoint("BOTTOMRIGHT", hourFlowPlot, "BOTTOMLEFT", x + HOUR_SLOT / 2, 0)
+	slot.expense = hourFlowPlot:CreateTexture(nil, "ARTWORK")
+	slot.expense:SetColorTexture(COLOR_EXPENSE[1], COLOR_EXPENSE[2], COLOR_EXPENSE[3])
+	slot.expense:SetWidth(hourBarWidth)
+	slot.expense:SetPoint("BOTTOMLEFT", hourFlowPlot, "BOTTOMLEFT", x + HOUR_SLOT / 2, 0)
+	-- Online time: AFK minutes at the bottom, the active minutes stacked on top.
+	slot.afk = hourOnlinePlot:CreateTexture(nil, "ARTWORK")
+	slot.afk:SetColorTexture(COLOR_AFK[1], COLOR_AFK[2], COLOR_AFK[3])
+	slot.afk:SetWidth(onlineBarWidth)
+	slot.afk:SetPoint("BOTTOM", hourOnlinePlot, "BOTTOMLEFT", x + HOUR_SLOT / 2, 0)
+	slot.active = hourOnlinePlot:CreateTexture(nil, "ARTWORK")
+	slot.active:SetColorTexture(COLOR_ONLINE[1], COLOR_ONLINE[2], COLOR_ONLINE[3])
+	slot.active:SetWidth(onlineBarWidth)
+	slot.hourText = hourOnlinePlot:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+	slot.hourText:SetPoint("TOP", hourOnlinePlot, "BOTTOMLEFT", x + HOUR_SLOT / 2, -4)
+	slot.hourText:SetText(hour % 3 == 0 and format("%02d:00", hour) or "")
+	slot.hit = createHoverColumn(hoursPage, hourFlowPlot, hourOnlinePlot, x, HOUR_SLOT, i, showHourTooltip)
+	hourSlots[i] = slot
+end
+
+---@param hours ACHistoryHour[] Index 0-23
+local function drawHours(hours)
+	local flowMax, onlineMax = 0, 0
+	for hour = 0, HOURS - 1 do
+		local h = hours[hour]
+		flowMax = max(flowMax, h.i, h.o)
+		onlineMax = max(onlineMax, h.m)
+	end
+	local flowTop, onlineTop = axisMax(flowMax), minutesAxisMax(onlineMax)
+	setAxis(hourFlowPlot, flowTop)
+	setAxis(hourOnlinePlot, onlineTop, shortMinutes)
+
+	for hour = 0, HOURS - 1 do
+		local slot, h = hourSlots[hour + 1], hours[hour]
+		local afk = min(h.a or 0, h.m)
+		slot.data = { hour = hour, i = h.i, o = h.o, m = h.m, a = afk }
+		setBar(slot.income, h.i, flowTop)
+		setBar(slot.expense, h.o, flowTop)
+		local afkHeight = afk > 0 and max(1, afk / onlineTop * BALANCE_HEIGHT) or 0
+		setBar(slot.afk, afk, onlineTop, BALANCE_HEIGHT)
+		slot.active:ClearAllPoints()
+		slot.active:SetPoint("BOTTOM", hourOnlinePlot, "BOTTOMLEFT", (hour + 0.5) * HOUR_SLOT, afkHeight)
+		setBar(slot.active, h.m - afk, onlineTop, BALANCE_HEIGHT)
+	end
 end
 
 -----------------------------------------------------------------------
@@ -745,6 +1007,10 @@ refresh = function()
 		drawOverview(History:GetDailySeries(scope, fromDay, today), balances)
 	elseif selectedPage == PAGE_CATEGORIES then
 		drawCategories(totals, summary)
+	elseif selectedPage == PAGE_ZONES then
+		drawZones(History:GetLocationTotals(scope, fromDay, today), summary)
+	elseif selectedPage == PAGE_HOURS then
+		drawHours(History:GetHourlyTotals(scope, fromDay, today))
 	end
 end
 

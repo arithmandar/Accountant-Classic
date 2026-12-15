@@ -1103,6 +1103,33 @@ function History:GetLocationTotals(scope, fromDay, toDay)
 	return zones
 end
 
+---Income, expense and online time by hour of the day over a range of days.
+---Transfers and money found at login are never included (they have no hour).
+---@param scope ACHistoryScope?
+---@param fromDay integer
+---@param toDay integer
+---@return ACHistoryHour[] hours Index 0-23, every hour present and zero-filled; a is always set
+function History:GetHourlyTotals(scope, fromDay, toDay)
+	local hours = {}
+	for hr = 0, 23 do
+		hours[hr] = { i = 0, o = 0, m = 0, a = 0 }
+	end
+	for _, node in self:IterateChars(scope) do
+		for day, d in pairs(node.days) do
+			if day >= fromDay and day <= toDay and d.h then
+				for hr, hb in pairs(d.h) do
+					local t = hours[tonumber(hr)]
+					if t then
+						t.i, t.o = t.i + (hb.i or 0), t.o + (hb.o or 0)
+						t.m, t.a = t.m + (hb.m or 0), t.a + (hb.a or 0)
+					end
+				end
+			end
+		end
+	end
+	return hours
+end
+
 ---Display names for a uiMapID and a stored sub-zone key, in the running locale.
 ---@param mapID integer
 ---@param subKey string?
