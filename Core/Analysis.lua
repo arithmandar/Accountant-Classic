@@ -88,9 +88,6 @@ local function money(copper)
 	return text
 end
 
----Short axis label, e.g. "2.5g", "40s", "7c".
----@param copper number
----@return string
 ---@param value number
 ---@param unit string
 ---@return string
@@ -99,6 +96,9 @@ local function trim(value, unit)
 	return format("%.1f%s", value, unit)
 end
 
+---Short axis label, e.g. "2.5g", "40s", "7c".
+---@param copper number
+---@return string
 local function shortMoney(copper)
 	if copper <= 0 then return "0" end
 	if copper >= 10000 then return trim(copper / 10000, "g") end

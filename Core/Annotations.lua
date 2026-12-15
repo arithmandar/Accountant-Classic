@@ -381,6 +381,25 @@ Accountant_ClassicZoneDB = {}
 ---@field closing integer? total on the last day
 ---@field warband ACHistoryBalancePoint[]? Warband bank, account-wide scopes only
 
+---@class ACHistory
+---@field TRANSFER_CATEGORIES table<string, "transfer">
+---@field UNKNOWN_MAP integer
+---@field DayKey fun(t: integer?): integer
+---@field AddDays fun(day: integer, delta: integer): integer
+---@field CharKey fun(server: string, name: string): string
+---@field FormatCopper fun(amount: integer): string
+---@field GetDB fun(self: ACHistory): ACHistoryDB?
+---@field GetTotals fun(self: ACHistory, scope: ACHistoryScope?, fromDay: integer, toDay: integer): table<string, ACHistoryBucket>, ACHistorySummary
+---@field GetDailySeries fun(self: ACHistory, scope: ACHistoryScope?, fromDay: integer, toDay: integer): ACHistoryDailyPoint[]
+---@field GetFirstDay fun(self: ACHistory, scope: ACHistoryScope?): integer?
+---@field AggregateBy fun(self: ACHistory, series: ACHistoryDailyPoint[], unit: "week"|"month"|"year", weekstart: integer?): ACHistoryDailyPoint[]
+---@field GetBalanceSeries fun(self: ACHistory, scope: ACHistoryScope?, fromDay: integer, toDay: integer): ACHistoryBalanceSeries
+---@field GetLocationTotals fun(self: ACHistory, scope: ACHistoryScope?, fromDay: integer, toDay: integer): table<integer, ACHistoryLocationTotal>
+---@field GetHourlyTotals fun(self: ACHistory, scope: ACHistoryScope?, fromDay: integer, toDay: integer): ACHistoryHour[]
+---@field GetLocationKeyName fun(self: ACHistory, mapID: integer, subKey: string?): string, string?
+---@field GetNetWorth fun(self: ACHistory, scope: ACHistoryScope?): integer, table<string, { money: integer, moneyAt: integer?, deleted: integer? }>, { money: integer, moneyAt: integer }?
+---@field GetStats fun(self: ACHistory): { chars: integer, deleted: integer, days: integer, buckets: integer, hours: integer, locations: integer, recent: integer, bytes: integer }
+
 ---History ledger saved variable.
 ---@type ACHistoryDB
 Accountant_ClassicHistory = {}
