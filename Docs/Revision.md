@@ -6,7 +6,7 @@
 
 ## Revision History
 
-### v2.32.00 (Unreleased)
+### v2.32.00 (Dec. 15, 2026)
 
 - New feature: Analysis window
   - Reports built from the history ledger (Accountant_ClassicHistory). Open it with the new button in the title bar of the main window, left of the close button, or with "/accountant analysis". The button is hidden while the Currency window is shown
