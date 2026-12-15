@@ -354,6 +354,52 @@ Accountant_ClassicZoneDB = {}
 ---@field afk integer
 ---@field noData boolean Before tracking began
 
+---Closing balance on one day of History:GetBalanceSeries.
+---@class ACHistoryBalancePoint
+---@field bal integer? Copper; nil before the first known balance
+---@field carried boolean No record that day, bal is the last known balance
+
+---@class ACHistoryBalanceTotal: ACHistoryBalancePoint
+---@field count integer Number of characters with a balance that day
+
+---@class ACHistoryBalanceChar
+---@field key string charKey
+---@field name string
+---@field server string
+---@field class string?
+---@field faction string?
+---@field deleted integer?
+---@field since integer?
+---@field points ACHistoryBalancePoint[] Parallel to ACHistoryBalanceSeries.days
+
+---Returned by History:GetBalanceSeries. All point arrays are parallel to days.
+---@class ACHistoryBalanceSeries
+---@field days integer[] YYYYMMDD, one per day of the range
+---@field chars ACHistoryBalanceChar[] Sorted by first tracked day
+---@field total ACHistoryBalanceTotal[] Sum of the characters, without the Warband bank
+---@field opening integer? Sum of the last balances before the range
+---@field closing integer? total on the last day
+---@field warband ACHistoryBalancePoint[]? Warband bank, account-wide scopes only
+
+---@class ACHistory
+---@field TRANSFER_CATEGORIES table<string, "transfer">
+---@field UNKNOWN_MAP integer
+---@field DayKey fun(t: integer?): integer
+---@field AddDays fun(day: integer, delta: integer): integer
+---@field CharKey fun(server: string, name: string): string
+---@field FormatCopper fun(amount: integer): string
+---@field GetDB fun(self: ACHistory): ACHistoryDB?
+---@field GetTotals fun(self: ACHistory, scope: ACHistoryScope?, fromDay: integer, toDay: integer): table<string, ACHistoryBucket>, ACHistorySummary
+---@field GetDailySeries fun(self: ACHistory, scope: ACHistoryScope?, fromDay: integer, toDay: integer): ACHistoryDailyPoint[]
+---@field GetFirstDay fun(self: ACHistory, scope: ACHistoryScope?): integer?
+---@field AggregateBy fun(self: ACHistory, series: ACHistoryDailyPoint[], unit: "week"|"month"|"year", weekstart: integer?): ACHistoryDailyPoint[]
+---@field GetBalanceSeries fun(self: ACHistory, scope: ACHistoryScope?, fromDay: integer, toDay: integer): ACHistoryBalanceSeries
+---@field GetLocationTotals fun(self: ACHistory, scope: ACHistoryScope?, fromDay: integer, toDay: integer): table<integer, ACHistoryLocationTotal>
+---@field GetHourlyTotals fun(self: ACHistory, scope: ACHistoryScope?, fromDay: integer, toDay: integer): ACHistoryHour[]
+---@field GetLocationKeyName fun(self: ACHistory, mapID: integer, subKey: string?): string, string?
+---@field GetNetWorth fun(self: ACHistory, scope: ACHistoryScope?): integer, table<string, { money: integer, moneyAt: integer?, deleted: integer? }>, { money: integer, moneyAt: integer }?
+---@field GetStats fun(self: ACHistory): { chars: integer, deleted: integer, days: integer, buckets: integer, hours: integer, locations: integer, recent: integer, bytes: integer }
+
 ---History ledger saved variable.
 ---@type ACHistoryDB
 Accountant_ClassicHistory = {}
@@ -430,6 +476,7 @@ AccountantClassicTabButtonMixin = {}
 ---@class ACMainFrame : Frame
 ---@field Portrait Texture
 ---@field ColumnDividers Texture[]
+---@field RowDividers Texture[]
 ---@field TitleText FontString
 ---@field Source FontString
 ---@field In FontString
@@ -454,6 +501,108 @@ AccountantClassicTabButtonMixin = {}
 ---@field maxTabWidth number?
 ---@field selectedTab integer?
 ---@field _accountantInitialized boolean?
+---@field AnalysisButton Button? Title bar button that opens the analysis window
+
+---Analysis window (Core/Analysis.lua).
+---@class ACAnalysisFrame : Frame
+---@field Portrait Texture
+---@field TitleText FontString
+---@field IncomeValue FontString
+---@field ExpenseValue FontString
+---@field NetValue FontString
+---@field BalanceValue FontString
+---@field EmptyText FontString
+---@field Pages Frame[] Overview, Categories, Zones, Hours
+---@field Tabs ACAnalysisTab[] Parallel to Pages
+---@field PeriodButtons ACAnalysisPeriodButton[] 7, 30, 90, 365 days and all time
+
+---Page tab of the analysis window.
+---@class ACAnalysisTab : Button
+---@field index integer Page index
+---@field selected Texture Background of the selected tab
+---@field underline Texture
+
+---Period button in the tab row of the analysis window.
+---@class ACAnalysisPeriodButton : ACAnalysisTab
+---@field days integer Days of the period, 0 for all time
+
+---One entry (category or zone) of a ranked list on the Categories or Zones page.
+---@class ACAnalysisRankData
+---@field name string Display name
+---@field amount integer Copper
+---@field income boolean Income list; false for the expense list
+---@field count integer Number of records
+---@field largest integer? Largest single record
+---@field share number 0-1 of the period total
+---@field merged string? Names of the entries merged into this row
+---@field details ACAnalysisDetailLine[]? Extra tooltip lines (Zones page)
+
+---Tooltip line of a ranked entry: { heading } or { name, value }.
+---@alias ACAnalysisDetailLine string[]
+
+---@class ACAnalysisRankRow : Frame
+---@field rank FontString
+---@field name FontString
+---@field bar Texture
+---@field value FontString
+---@field data ACAnalysisRankData?
+
+---Ranked list (income or expense) on the Categories or Zones page.
+---@class ACAnalysisRankColumn
+---@field rows ACAnalysisRankRow[]
+---@field barMax number Width of the longest bar
+---@field total FontString
+---@field empty FontString
+
+---Chart area of the analysis window.
+---@class ACAnalysisPlot : Frame
+---@field grid table<integer, Texture> Horizontal grid lines, 0 = baseline
+---@field labels table<integer, FontString> Axis labels, parallel to grid
+
+---Hover column of one day in the analysis charts.
+---@class ACAnalysisHit : Frame
+---@field index integer
+
+---Values shown in the tooltip of one day.
+---One point of the Overview: a day, or a week, month or year of the period.
+---@class ACAnalysisDayData
+---@field day integer YYYYMMDD, first day of the point within the period
+---@field lastDay integer YYYYMMDD, last day of the point within the period
+---@field recorded boolean? Working flag while the points are built
+---@field income integer
+---@field expense integer
+---@field net integer
+---@field noData boolean
+---@field balance integer?
+---@field carried boolean Balance carried over: no record on any day of the point
+
+---Regions drawn for one day of the analysis charts.
+---@class ACAnalysisDay
+---@field income Texture Income bar
+---@field expense Texture Expense bar
+---@field dot Texture Balance point
+---@field line Line? Balance segment from the previous day; nil without Frame:CreateLine
+---@field dateText FontString
+---@field hit ACAnalysisHit
+---@field data ACAnalysisDayData?
+
+---Values shown in the tooltip of one hour on the Hours page.
+---@class ACAnalysisHourData
+---@field hour integer 0-23
+---@field i integer Copper in
+---@field o integer Copper out
+---@field m integer Online minutes
+---@field a integer AFK minutes (at most m)
+
+---Regions drawn for one hour on the Hours page.
+---@class ACAnalysisHour
+---@field income Texture Income bar
+---@field expense Texture Expense bar
+---@field afk Texture AFK minutes, bottom of the online bar
+---@field active Texture Active minutes, stacked on the AFK part
+---@field hourText FontString
+---@field hit ACAnalysisHit
+---@field data ACAnalysisHourData?
 
 ---@class ACMoneyInfoFrame : Frame
 ---@field Text FontString
@@ -481,6 +630,13 @@ AccountantClassicFrameCharacterDropDown = nil
 
 ---@type ACMoneyInfoFrame
 AccountantClassicMoneyInfoFrame = nil
+
+---@type ACAnalysisFrame
+AccountantClassicAnalysisFrame = nil
+
+---Title bar button of the main window that opens the analysis window.
+---@type Button
+AccountantClassicFrameAnalysisButton = nil
 
 ------------------------------------------------------------------------
 -- LibUIDropDownMenu-4.0 (no annotations ship with the library)
