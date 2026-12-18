@@ -285,7 +285,7 @@ else
 		--["LFG"] =		{ Title = L["LFD, LFR and Scen."]};
 		["BARBER"] =	{ Title = BARBERSHOP};
 		["GUILD"] =		{ Title = GUILD};
-		--["BANK"] =		{ Title = BANK};
+		["BANK"] =		{ Title = BANK};
 
 		["TRAIN"] = 	{ Title = L["Training Costs"]};
 		["TAXI"] = 		{ Title = L["Taxi Fares"]};
@@ -302,7 +302,6 @@ else
 		-- Retail-specific constants or adjustments can go here
 		constants.onlineData["GARRISON"] = { Title = GARRISON_LOCATION_TOOLTIP.." / "..ORDER_HALL_MISSIONS }
 		constants.onlineData["LFG"] = { Title = L["LFD, LFR and Scen."] }
-		constants.onlineData["BANK"] = { Title = BANK }
 	end
 end
 
