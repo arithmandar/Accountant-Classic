@@ -87,6 +87,8 @@ constants.defaults = {
 		MnyFramePoint = { "TOPLEFT", "UIParent", "TOPLEFT", 10, -80 },
 		profileCopied = false,
 		rememberSelectedCharacter = true,
+		sessionRecovery = "reload",
+		sessionRecoveryWindow = 60,
 	},
 }
 
@@ -179,6 +181,7 @@ if (Client.isAnyClassic) then
 		-- Others
 		"CHAT_MSG_MONEY",
 		"PLAYER_MONEY",
+		"PLAYER_ENTERING_WORLD",
 	}
 	constants.logtypes = {
 		"TRANSMO", "GARRISON", "LFG", "BARBER", "GUILD", "BANK",
@@ -267,6 +270,7 @@ else
 		-- Others
 		"CHAT_MSG_MONEY",
 		"PLAYER_MONEY",
+		"PLAYER_ENTERING_WORLD",
 	}
 	constants.eventLogTypes.GARRISON_ARCHITECT_OPENED = "GARRISON"
 	constants.eventLogTypes.GARRISON_MISSION_NPC_OPENED = "GARRISON"

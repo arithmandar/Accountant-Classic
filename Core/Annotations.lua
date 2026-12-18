@@ -194,6 +194,8 @@
 ---@field faction string? Faction of the character that created the profile
 ---@field class string? Class token of the character that created the profile
 ---@field rememberSelectedCharacter boolean Reopen with the last selected character
+---@field sessionRecovery "off"|"reload"|"ask" How Session data is kept across UI reloads or brief disconnects
+---@field sessionRecoveryWindow integer Maximum minutes since last session activity to offer recovery
 ---@field selectedCharacterKey string? Last selected character, "server\tcharacter" or "*" for All Chars
 ---@field selectedCharacter integer? Legacy index-based selection, cleared on save
 ---@field profileCopied boolean Default for the "per-character options copied" flag
@@ -207,6 +209,7 @@
 ---@field version string? Addon version that last wrote the record
 ---@field date string Current day ("dd/mm/yy")
 ---@field lastsessiondate string Day of the last session ("dd/mm/yy")
+---@field lastsessiontime integer? Unix timestamp of the last saved session activity or logout
 ---@field weekdate string Legacy week field, "" for new records
 ---@field weekstart integer
 ---@field month string Current month ("%m")
