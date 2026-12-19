@@ -88,6 +88,7 @@ Accountant Classic includes community translations for the following languages:
 *   Russian — Константин Гудович, ZamestoTV, Blizzatron 
 *   Spanish — IsabelGarcia, unw1s3, osilvay 
 *   Mexican Spanish — IsabelGarcia
+*   Italian
 *   Portuguese — Canettieri
 
 The Currency Tracker and the analysis window are translated into all of these languages.
