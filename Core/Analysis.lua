@@ -384,8 +384,10 @@ for index, caption in ipairs({ L["Overview"], L["Categories"], L["By zone"], L["
 	tabs[index] = tab
 end
 
--- Period buttons, right-aligned in the tab row.
-local PERIOD_BUTTON_WIDTH, PERIOD_BUTTON_GAP = 52, 4
+-- Period buttons, right-aligned in the tab row. Each is as wide as its
+-- caption needs, at least PERIOD_BUTTON_WIDTH, so long translations such as
+-- "Depuis le début" do not run into the next button.
+local PERIOD_BUTTON_WIDTH, PERIOD_BUTTON_GAP, PERIOD_BUTTON_PADDING = 52, 4, 14
 ---@type ACAnalysisPeriodButton[]
 local periodButtons = {}
 frame.PeriodButtons = periodButtons
@@ -396,10 +398,18 @@ local function updatePeriodButtons()
 	end
 end
 
+---Width of a period button for caption.
+---@param button Button
+---@return number
+local function periodButtonWidth(button)
+	local fontString = button:GetFontString()
+	local width = fontString and fontString:GetStringWidth() or 0
+	return max(PERIOD_BUTTON_WIDTH, floor(width + PERIOD_BUTTON_PADDING + 0.5))
+end
+
 for index, days in ipairs(PERIODS) do
-	local x = CONTENT_RIGHT - (#PERIODS - index + 1) * (PERIOD_BUTTON_WIDTH + PERIOD_BUTTON_GAP) + PERIOD_BUTTON_GAP
 	local caption = days == ALL_TIME and L["All time"] or format(L["%d days"], days)
-	local button = createTabButton("Period"..index, x, PERIOD_BUTTON_WIDTH, caption) --[[@as ACAnalysisPeriodButton]]
+	local button = createTabButton("Period"..index, 0, PERIOD_BUTTON_WIDTH, caption) --[[@as ACAnalysisPeriodButton]]
 	button.index = index
 	button.days = days
 	button:SetScript("OnClick", function(self)
@@ -410,6 +420,31 @@ for index, days in ipairs(PERIODS) do
 		refresh()
 	end)
 	periodButtons[index] = button
+end
+-- Place the buttons right to left now that their widths are known. The
+-- selected caption uses GameFontHighlightSmall, the same size as
+-- GameFontNormalSmall, so the widths do not change on selection.
+do
+	local right = CONTENT_RIGHT
+	for index = #periodButtons, 1, -1 do
+		local button = periodButtons[index]
+		local width = periodButtonWidth(button)
+		button:SetWidth(width)
+		button:ClearAllPoints()
+		button:SetPoint("TOPLEFT", frame, "TOPLEFT", right - width, TABS_TOP)
+		right = right - width - PERIOD_BUTTON_GAP
+	end
+	-- Long period captions: narrow the page tabs, which leave room around
+	-- their captions, so that they stay clear of the period buttons.
+	local room = right - 8 - CONTENT_LEFT
+	local tabWidth = floor((room - (#tabs - 1) * 4) / #tabs)
+	if tabWidth < 92 then
+		for index, tab in ipairs(tabs) do
+			tab:SetWidth(tabWidth)
+			tab:ClearAllPoints()
+			tab:SetPoint("TOPLEFT", frame, "TOPLEFT", CONTENT_LEFT + (index - 1) * (tabWidth + 4), TABS_TOP)
+		end
+	end
 end
 -- Bottom edge of the tab row.
 local tabLine = frame:CreateTexture(nil, "ARTWORK")
