@@ -41,6 +41,7 @@ The analysis window turns the daily history that Accountant Classic records into
 *   **Categories:** income and expense ranked by category, with the share, number of records, average, and largest amount in the tooltip.
 *   **Zones:** income and expense ranked by zone, with the main categories and sub-zones of each zone in the tooltip.
 *   **Hours:** income, expense, and online time by hour of the day, including AFK time and income per online hour.
+*   Large amounts use thousand separators (for example 177,246g), following the main window's option to group digits.
 
 Warband bank transfers are shown separately and are not counted as income or expense. The reports start from the day the history began recording (version 2.30.02 or later).
 
@@ -89,7 +90,7 @@ Accountant Classic includes community translations for the following languages:
 *   Mexican Spanish — IsabelGarcia
 *   Portuguese — Canettieri
 
-The Currency Tracker and the analysis window are currently available in English, Traditional Chinese, and Simplified Chinese; other languages show their texts in English.
+The Currency Tracker and the analysis window are translated into all of these languages.
 
 Would you like to help translate Accountant Classic, or improve an existing translation? The translations are kept in the [Locale folder](https://github.com/arithmandar/Accountant-Classic/tree/main/Locale) on GitHub, one file per language (for example `localization.deDE.lua`). `localization.enUS.lua` lists every string.
 

@@ -81,7 +81,7 @@ Accountant Classic includes community translations for the following languages:
 *   Mexican Spanish — IsabelGarcia
 *   Portuguese — Canettieri
 
-The Currency Tracker is currently available in English, Traditional Chinese, and Simplified Chinese; other languages show its texts in English.
+The Currency Tracker and the analysis window are translated into all of these languages.
 
 Would you like to help translate Accountant Classic, or improve an existing translation? The translations are kept in the [Locale folder](https://github.com/arithmandar/Accountant-Classic/tree/main/Locale) on GitHub, one file per language (for example `localization.deDE.lua`). `localization.enUS.lua` lists every string.
 

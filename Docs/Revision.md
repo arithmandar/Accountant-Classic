@@ -6,7 +6,7 @@
 
 ## Revision History
 
-### Unreleased
+### v2.33.01 (Dec. 19, 2026)
 
 - Enhancement
   - Analysis window: amounts now use thousand separators, following the main window's "group digits" option (on by default)
