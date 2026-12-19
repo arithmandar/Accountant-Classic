@@ -513,7 +513,8 @@ AccountantClassicTabButtonMixin = {}
 ---@field IncomeValue FontString
 ---@field ExpenseValue FontString
 ---@field NetValue FontString
----@field BalanceValue FontString
+---@field BalanceValue FontString Closing balance of the period
+---@field OpeningValue FontString Balance the closing balance is compared with
 ---@field EmptyText FontString
 ---@field Pages Frame[] Overview, Categories, Zones, Hours
 ---@field Tabs ACAnalysisTab[] Parallel to Pages
