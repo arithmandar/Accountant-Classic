@@ -519,6 +519,23 @@ AccountantClassicTabButtonMixin = {}
 ---@field Pages Frame[] Overview, Categories, Zones, Hours
 ---@field Tabs ACAnalysisTab[] Parallel to Pages
 ---@field PeriodButtons ACAnalysisPeriodButton[] 7, 30, 90, 365 days and all time
+---@field PrevButton Button Moves the period back
+---@field NextButton Button Moves the period forward
+---@field DateButton Button Dates of the period; returns to the latest one
+---@field BackButton Button Leaves an opened week, month or year
+
+---Week, month or year opened from the Overview; empty for the period buttons.
+---@class ACAnalysisPeriodStep
+---@field unit ("week"|"month"|"year")?
+---@field unitStart integer? YYYYMMDD, first day of the unit
+
+---Period shown by the analysis window.
+---@class ACAnalysisPeriod : ACAnalysisPeriodStep
+---@field endDay integer? YYYYMMDD, last day of an earlier period; nil follows today
+---@field from integer YYYYMMDD
+---@field to integer YYYYMMDD
+---@field latest boolean The period of the selected button, ending today
+---@field trail ACAnalysisPeriodStep[] Steps the Back button returns to
 
 ---Page tab of the analysis window.
 ---@class ACAnalysisTab : Button
@@ -573,6 +590,8 @@ AccountantClassicTabButtonMixin = {}
 ---@field day integer YYYYMMDD, first day of the point within the period
 ---@field lastDay integer YYYYMMDD, last day of the point within the period
 ---@field recorded boolean? Working flag while the points are built
+---@field unit "day"|"week"|"month"|"year"
+---@field unitStart integer YYYYMMDD, first day of the whole unit
 ---@field income integer
 ---@field expense integer
 ---@field net integer
