@@ -14,7 +14,7 @@ Accountant Classic supports Retail, WoW Forever, Classic Era, Burning Crusade Cl
 *   Switch quickly between characters to review their financial history, or compare all characters on the All Chars tab.
 *   Store character data separately by realm, including characters with the same name on different realms.
 *   Click a category row to open the zone breakdown and see in which zones and sub-zones you earned or spent that money.
-*   Open the analysis window to see your income, expenses, and balance over the last 7, 30, 90, or 365 days, or all time, with rankings by category and zone and a breakdown by hour of the day.
+*   Open the analysis window to see your income, expenses, and balance over the last 7, 30, 90, or 365 days, or all time, with rankings by category and zone and a breakdown by hour of the day. Move back to earlier periods to compare them.
 *   Track currencies with the Currency Tracker: income and outgoing by source and period, for every character.
 *   Use an optional floating money frame to monitor your current money in real time.
 *   Show your money or session income on the minimap button tooltip and on LDB displays such as Titan Panel or ChocolateBar.
@@ -37,7 +37,8 @@ The analysis window turns the daily history that Accountant Classic records into
 
 *   Open it with the analysis button in the title bar of the main window, or with `/accountant analysis`.
 *   Choose all characters or one character, and a period: the last 7, 30, 90, or 365 days, or all time since tracking began.
-*   **Overview:** income and expense bars with your closing balance as a curve. Long periods are grouped by week, month, or year.
+*   Use the arrows next to the dates to browse earlier periods, for example the previous 7 days. Click the dates to return to the latest period.
+*   **Overview:** income and expense bars with your closing balance as a curve. Long periods are grouped by week, month, or year; click a bar to open it in detail, down to single days.
 *   **Categories:** income and expense ranked by category, with the share, number of records, average, and largest amount in the tooltip.
 *   **Zones:** income and expense ranked by zone, with the main categories and sub-zones of each zone in the tooltip.
 *   **Hours:** income, expense, and online time by hour of the day, including AFK time and income per online hour.
