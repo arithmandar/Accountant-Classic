@@ -6,7 +6,7 @@
 
 ## Revision History
 
-### v2.34.00 (Unreleased)
+### v2.34.00 (Dec. 30, 2026)
 
 - New feature: Analysis window, browse earlier periods
   - Arrows next to the dates move the 7, 30, 90 or 365 day period back and forth by its own length, e.g. from 12/23 - 12/29 to 12/16 - 12/22. Every page follows. Click the dates to return to the latest period

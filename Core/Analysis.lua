@@ -590,8 +590,8 @@ local function createArrow(name, art, x, direction, caption)
 	return button
 end
 
-frame.NextButton = createArrow("NextButton", "NextPage", CONTENT_RIGHT - 20, 1, L["Next period"])
-frame.PrevButton = createArrow("PrevButton", "PrevPage", CONTENT_RIGHT - 40 - NAV_DATE_WIDTH, -1, L["Previous period"])
+frame.NextButton = createArrow("NextButton", "NextPage", CONTENT_RIGHT - 15, 1, L["Next period"])
+frame.PrevButton = createArrow("PrevButton", "PrevPage", CONTENT_RIGHT - 45 - NAV_DATE_WIDTH, -1, L["Previous period"])
 
 frame.DateButton = CreateFrame("Button", FRAME_NAME.."DateButton", frame) --[[@as Button]]
 frame.DateButton:SetSize(NAV_DATE_WIDTH, 20)
